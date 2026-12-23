@@ -8,6 +8,7 @@ const store = { get(k) { try { return localStorage.getItem(k) } catch { return n
 /* ---------- Ustawienia rozgrywki (metry, sekundy) ---------- */
 const LANES = [-5.4, -1.8, 1.8, 5.4], LANE_V = [33, 29, 26, 23];
 const XMIN = -6.9, XMAX = 9.3;          // za prawym pasem jest pas awaryjny
+const PTS = { hit: 500, bust: 1500, clean: 1000, m: .5, scrape: -150, crash: -400, heavy: -600 };   // punktacja; m = za metr trasy
 const VMAX = 61, VTURBO = 72, LOST = 420;
 const THEMES = [
   { name: 'dzień',  top: '#2f8fd0', mid: '#8fcdec', fog: '#d9ecf0', hill: '#9cc3c4', sun: '#fff8dc', sunY: .30, dir: 3.0, dirC: '#fff3d6', hemi: 1.9, sky: '#d4ecff', gnd: '#8a8a5a', night: 0 },
@@ -343,7 +344,7 @@ const oilGeo = (() => { const s = new T.Shape(); for (let i = 0; i <= 40; i++) {
 const oilMat = warp(new T.MeshStandardMaterial({ color: '#08090b', roughness: .06, metalness: .6, transparent: true, opacity: .93, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 const spills = Array.from({ length: 8 }, () => { const m = new T.Mesh(oilGeo, oilMat); m.frustumCulled = false; m.visible = false; m.position.y = .07; m.renderOrder = 1; scene.add(m); return { m, on: 0 } });
 function scraps(x, y, s, n, v, cs, r = .1) { for (let i = 0; i < n; i++) { bi = (bi + 1) % PN; Object.assign(bits[bi], { t: 1, life: rnd(.6, 1.3), x, y, s, vx: rnd(-6, 6), vy: rnd(2, 8), vs: v * .8 + rnd(-6, 6), r: rnd(.6, 1.5) * r, smoke: 0, chunk: 1 }); pts.setColorAt(bi, col.set(pick(cs))) } pts.instanceColor.needsUpdate = true }
-function clearJunk() { for (const j of [...junk, ...spills]) { j.on = 0; j.m.visible = false } ME.slip = 0; ME.yaw = 0; F.toss = rnd(4, 6); F.last = '' }
+function clearJunk() { for (const j of [...junk, ...spills]) { j.on = 0; j.m.visible = false } ME.slip = 0; ME.yaw = 0; F.toss = rnd(4, 6); F.chat = rnd(7, 10); F.last = '' }
 function toss() {
   const j = junk.find(j => !j.on); if (!j) return; let k; do k = Math.random() < .42 ? 'olej' : pick(['worek', 'worek', 'karton', 'opona']); while (k === F.last && Math.random() < .7); F.last = k;
   Object.assign(j, { on: 1, k, x: F.x, y: 1.3, s: F.s - F.l / 2 - .3, v: F.v - 5, vy: 4.6, vx: clamp((ME.x - F.x) / 1.5, -3.6, 3.6) + rnd(-.5, .5), hit: 0, land: 0, sp: rnd(4, 9) }); j.m.geometry = JUNK[k].geo; j.m.visible = true; F.wave = 1.3; noise(.25, 900, .2, 'bandpass'); say(k === 'olej' ? 'oil' : 'trash', 1);
@@ -355,7 +356,7 @@ function stepJunk(dt, play) {
     if (j.y < J.r) { j.y = J.r; j.vy = j.vy < -2 ? -j.vy * .38 : 0; j.v = Math.max(0, j.v - 26 * dt); j.vx *= 1 - 3 * dt; if (!j.land) { j.land = 1; if (j.k === 'olej') { spill(j.x, j.s); j.v = 10 } else if (j.k === 'worek') scraps(j.x, .3, j.s, 5, j.v, J.bits) } }
     if (play && !j.hit && j.y < 1.5 && Math.abs(j.x - ME.x) < ME.w / 2 + J.r - .08 && Math.abs(j.s - ME.s) < ME.l / 2 + J.r) {
       j.hit = 1; if (J.dmg) { scraps(j.x, .7, ME.s + 2.4, 16, ME.v, J.bits, .13); ME.v = Math.max(8, ME.v - J.slow); hurt(J.dmg); shake(.5); noise(.7, j.k === 'opona' ? 700 : 1800, .3); if (G.state === 'run') { pop(j.k === 'opona' ? 'Opona!' : j.k === 'karton' ? 'Karton w masce!' : 'Śmieci na masce!', 1); sayIn('haha', .35) } j.vy = 6; j.v = ME.v + 9; j.vx = (Math.sign(j.x - ME.x) || 1) * 6; if (j.k !== 'opona') { j.on = 0; j.m.visible = false } }
-    } else if (play && !j.hit && j.s < ME.s - 4) { j.hit = 1; if (J.dmg) G.score += 100 }
+    } else if (play && !j.hit && j.s < ME.s - 4) { j.hit = 1 }
     if (j.s < ME.s - 14) { j.on = 0; j.m.visible = false }
   }
   for (const o of spills) if (o.on) {
@@ -369,24 +370,36 @@ function drawJunk() { for (const j of junk) if (j.on) j.m.position.set(j.x, j.y,
 /* ręka wygrażająca z okna uciekiniera */
 const arm = new T.Mesh(merge([box(.5, .12, .12, -.22, 0, 0, '#2f4a66'), box(.12, .42, .12, -.44, .2, 0, '#2f4a66'), sph(.11, -.44, .48, 0, '#e2ab86')]), M.paint); arm.frustumCulled = false; arm.visible = false; F.tilt.add(arm);
 
-/* ---------- Teksty uciekiniera: [tekst, początek, koniec] w nagraniu ---------- */
+/* ---------- Teksty uciekiniera: [tekst, początek, koniec, 1 = drugie nagranie] ---------- */
 const SAY = {
-  start: [['Nie dogonisz mnie!', .13, 1.42], ['O nie, policja! Gaz do dechy!', 2.5, 5.05], ['Ja tylko po bułki jechałem!', 6.02, 7.92]],
-  ram: [['Ej! Nie wal tutaj!', 8.9, 10.76], ['Ała! Mój zderzak!', 11.46, 13.36], ['Człowieku, to auto teściowej!', 14.16, 16.2], ['Zwariowałeś?! To nowy lakier!', 17.14, 19.42], ['Kto za to zapłaci?!', 20.36, 21.76]],
-  near: [['Odczep się ode mnie!', 22.76, 24.72], ['Co mi siedzisz na zderzaku?!', 25.62, 27.2]],
-  trash: [['Łap śmieci!', 28.18, 30.3], ['Masz, wyrzuć mi to!', 30.68, 32.62], ['Posegreguj to sobie!', 33, 34.32]],
-  oil: [['Olej gratis!', 35.14, 36.32], ['Uważaj, ślisko!', 37.14, 38.64], ['Trzymaj olej, kolego!', 39.46, 40.96]],
-  haha: [['Ha ha! I co teraz?!', 41.88, 43.76], ['Prosto w szybę!', 44.66, 45.76]],
-  crash: [['Kto ci dał prawo jazdy?!', 46.68, 48.4]], bye: [['Pa pa, do widzenia!', 49.34, 51.04]],
-  bust: [['Dobra, dobra! Poddaję się!', 52, 54.5], ['Mama mnie zabije...', 55, 56.46], ['No i po co było tak walić?', 57.4, 59.44]],
+  start: [['Nie dogonisz mnie!', .13, 1.42], ['O nie, policja! Gaz do dechy!', 2.5, 5.05], ['Ja tylko po bułki jechałem!', 6.02, 7.92], 
+    ['Mówiłem, że oddam w poniedziałek!', 0.00, 2.11, 1], ['To nie ja, to nawigacja!', 3.09, 5.28, 1], ['Panie władzo, ja się spieszę na rosół!', 6.21, 8.76, 1], ['Nie mam prawka, ale mam talent!', 9.69, 11.88, 1]],
+  ram: [['Ej! Nie wal tutaj!', 8.9, 10.76], ['Ała! Mój zderzak!', 11.46, 13.36], ['Człowieku, to auto teściowej!', 14.16, 16.2], ['Zwariowałeś?! To nowy lakier!', 17.14, 19.42], ['Kto za to zapłaci?!', 20.36, 21.76], 
+    ['Ej, ten zderzak był na raty!', 12.88, 15.10, 1], ['Tu się jedzie, a nie parkuje!', 15.95, 17.78, 1], ['Mój szwagier lepiej parkuje!', 18.63, 20.38, 1], ['Auu! Rozlałem barszcz!', 21.31, 23.45, 1], ['Dopiero co wyjechałem z myjni!', 24.31, 26.34, 1], ['Jeszcze raz i dzwonię na policję!', 27.12, 29.34, 1], ['Piszemy oświadczenie czy jedziemy dalej?!', 30.26, 32.44, 1]],
+  near: [['Odczep się ode mnie!', 22.76, 24.72], ['Co mi siedzisz na zderzaku?!', 25.62, 27.2], 
+    ['Chcesz autograf czy co?!', 33.35, 35.25, 1], ['Może jeszcze wsiądziesz?!', 36.07, 37.44, 1], ['Czuję twój oddech na karku!', 38.20, 40.08, 1]],
+  trash: [['Łap śmieci!', 28.18, 30.3], ['Masz, wyrzuć mi to!', 30.68, 32.62], ['Posegreguj to sobie!', 33, 34.32], 
+    ['Trzymaj, to po wczorajszym grillu!', 40.99, 43.22, 1], ['Paczka dla pana policjanta!', 44.02, 45.78, 1], ['Zmieszane czy plastik? Nieważne!', 46.57, 49.06, 1], ['Zwrot bez paragonu!', 49.58, 51.06, 1]],
+  oil: [['Olej gratis!', 35.14, 36.32], ['Uważaj, ślisko!', 37.14, 38.64], ['Trzymaj olej, kolego!', 39.46, 40.96], 
+    ['Pierwsze tłoczenie, smacznego!', 51.70, 53.79, 1], ['Do frytek się nada!', 54.30, 55.58, 1], ['Darmowa wymiana oleju!', 56.17, 57.86, 1], ['Zapraszam na lodowisko!', 58.38, 59.94, 1]],
+  haha: [['Ha ha! I co teraz?!', 41.88, 43.76], ['Prosto w szybę!', 44.66, 45.76], 
+    ['Ha ha! Piękny piruet!', 60.48, 62.42, 1], ['Jak łyżwiarz figurowy!', 62.87, 64.51, 1], ['Wycieraczki włącz!', 65.19, 66.42, 1]],
+  civ: [['Kto ci dał prawo jazdy?!', 46.68, 48.4], 
+    ['Brawo! A on tylko jechał do pracy!', 67.08, 69.78, 1], ['Ej, ja jestem tutaj!', 70.32, 72.25, 1], ['Kto tu jest bandytą, ja czy ty?!', 72.73, 75.01, 1], ['Sam sobie wypisz mandat!', 75.53, 77.05, 1], ['Ten człowiek nic ci nie zrobił!', 77.61, 79.53, 1], ['Pudło! To nie ten samochód!', 80.00, 81.94, 1]], idle: [
+    ['Masz może ładowarkę do telefonu?', 82.58, 84.55, 1], ['Daleko jeszcze do Poznania?', 85.13, 86.57, 1], ['Ładna pogoda na pościg!', 87.03, 88.84, 1], ['Stań na stacji, kupię ci hot doga!', 89.29, 91.50, 1], ['Ta syrena ma jakieś inne melodie?', 92.03, 94.03, 1], ['Mamo, oddzwonię, jestem na autostradzie!', 94.57, 97.54, 1]], far: [
+    ['Halo! Zgasł ci silnik?', 98.00, 99.92, 1], ['Zaczekać na ciebie?', 100.41, 101.70, 1]], bye: [['Pa pa, do widzenia!', 49.34, 51.04], 
+    ['Pozdrów komendanta!', 102.21, 103.59, 1], ['Wyślę ci pocztówkę!', 104.02, 105.46, 1]],
+  bust: [['Dobra, dobra! Poddaję się!', 52, 54.5], ['Mama mnie zabije...', 55, 56.46], ['No i po co było tak walić?', 57.4, 59.44], 
+    ['A mogłem jechać pociągiem...', 106.10, 108.03, 1], ['Dobra, ale ja nie dmucham!', 108.71, 110.54, 1], ['Można zapłacić kartą?', 111.12, 112.47, 1], ['To kto mnie teraz odwiezie?', 113.07, 115.08, 1]],
 };
-let talk = 0, talkGap = 0, src = null, queued = null; const lastSaid = {};
+let talk = 0, talkGap = 0, src = null, queued = null; const bag = {};
 function sayIn(k, t) { queued = { k, t } }
 function hush() { talk = 0; queued = null; if (src) { try { src.stop() } catch {} src = null } }
 function say(k, force) {
-  if (G.state === 'menu' || !force && (talk > 0 || talkGap > 0)) return; const L = SAY[k]; let i; do i = Math.random() * L.length | 0; while (L.length > 1 && i === lastSaid[k]); lastSaid[k] = i;
-  hush(); const [txt, a, b] = L[i], rate = [1, .9, 1.1, .95, 1.06][G.level % 5]; talk = Math.max(1.5, (b - a) / rate + .35); talkGap = talk + 2.2; $('say').firstChild.textContent = txt; F.wave = Math.max(F.wave || 0, talk);
-  if (A && A.voice && !mute) { const s = src = A.c.createBufferSource(), g = A.c.createGain(); s.buffer = A.voice; s.playbackRate.value = rate; g.gain.value = 1.5 * clamp(1.25 - (F.s - ME.s) / 260, .4, 1); s.connect(g).connect(A.out); s.start(0, a, b - a) }
+  if (G.state === 'menu' || !force && (talk > 0 || talkGap > 0)) return; 
+  const L = SAY[k]; if (!bag[k]?.length) { const last = bag[k + '_']; bag[k] = L.map((_, i) => i).sort(() => Math.random() - .5); if (bag[k].at(-1) === last) bag[k].reverse() } const i = bag[k + '_'] = bag[k].pop();   // każda kwestia raz, zanim się powtórzy
+  hush(); const [txt, a, b, two] = L[i], rate = [1, .9, 1.1, .95, 1.06][G.level % 5]; talk = Math.max(1.5, (b - a) / rate + .35); talkGap = talk + 2.2; $('say').firstChild.textContent = txt; F.wave = Math.max(F.wave || 0, talk);
+  if (A && A.voice[two ? 1 : 0] && !mute) { const s = src = A.c.createBufferSource(), g = A.c.createGain(); s.buffer = A.voice[two ? 1 : 0]; s.playbackRate.value = rate; g.gain.value = 1.5 * clamp(1.25 - (F.s - ME.s) / 260, .4, 1); s.connect(g).connect(A.out); s.start(0, a, b - a) }
 }
 
 /* ---------- Dźwięk ---------- */
@@ -400,7 +413,7 @@ function audio() {
   const wg = gain(0), wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 700; wf.Q.value = .5; wf.connect(wg); const w = c.createBufferSource(); w.buffer = nb; w.loop = true; w.connect(wf); w.start();
   const sg = gain(0), so = c.createOscillator(); so.type = 'triangle'; so.connect(sg); so.start();
   A = { c, out, eg, lp, o1, o2, wg, wf, sg, so, nb };
-  if (self.VOICE) { const raw = atob(self.VOICE), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i); c.decodeAudioData(u.buffer, b => A.voice = b, () => {}); self.VOICE = null }
+  A.voice = []; (self.VOICES || []).forEach((v, n) => { const raw = atob(v), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i); c.decodeAudioData(u.buffer, b => A.voice[n] = b, () => {}) }); self.VOICES = null;
 }
 function noise(vol, f, len, type = 'lowpass') { if (!A) return; const { c, nb, out } = A, s = c.createBufferSource(), g = c.createGain(), q = c.createBiquadFilter(), t = c.currentTime; s.buffer = nb; q.type = type; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(f * .25, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(q).connect(g).connect(out); s.start(t, Math.random() * .4, len) }
 function beep(fs, vol = .16) { if (!A) return; fs.forEach((f, i) => { const { c, out } = A, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .09; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(g).connect(out); o.start(t); o.stop(t + .25) }) }
@@ -432,7 +445,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pau
 $('keys').hidden = !matchMedia('(any-pointer:fine)').matches;
 
 /* ---------- Rozgrywka ---------- */
-const G = { state: 'menu', level: 0, score: 0, arm: 100, combo: 0, comboT: 0, best: +store.get('poscig-best') || 0, busts: 0, slow: 0, shake: 0, tEnd: 0, dist0: 0 };
+const G = { state: 'menu', level: 0, score: 0, arm: 100, combo: 0, comboT: 0, best: +store.get('poscig-best2') || 0, busts: 0, slow: 0, shake: 0, tEnd: 0, t: tally() };
+function tally() { return { m: 0, hits: 0, hitP: 0, bustP: 0, civ: 0, civP: 0, lvCiv: 0 } }
 let time = 0, turbo = 0, pan = 0;
 function pop(t, bad) { const p = $('pop'); p.textContent = t; p.className = bad ? 'bad' : ''; void p.offsetWidth; p.classList.add('go') }
 function free(me, lx) {   // odległość do najbliższego auta na torze lx
@@ -458,24 +472,29 @@ function suspect() {
   $('pips').innerHTML = '<i class="on"></i>'.repeat(F.max); pop(`Ścigany: ${S.txt}`); clearJunk(); hush(); sayIn('start', 1.5);
   arm.position.set(-F.w / 2, F.type === 'van' ? 1.55 : F.type === 'suv' ? 1.25 : 1, -.35);
 }
-function start(lv = 0, sc = 0) {
-  audio(); release(); Object.assign(G, { state: 'run', level: lv, score: sc, arm: 100, combo: 0, busts: lv, slow: 0, shake: 0 }); turbo = 0; ME.v = 36; ME.x = ME.tx = LANES[2]; ME.vx = 0; ME.s = 0; G.dist0 = 0;
+function start(lv = 0, sc = 0, t) {
+  audio(); release(); Object.assign(G, { state: 'run', level: lv, score: sc, arm: 100, combo: 0, busts: lv, slow: 0, shake: 0, t: t || tally(), flashT: 0 }); G.t.lvCiv = 0; turbo = 0; ME.v = 36; ME.x = ME.tx = LANES[2]; ME.vx = 0; ME.s = 0;
   setTheme(THEMES[lv % 4]); traffic(count()); suspect(); $('menu').hidden = true; $('hud').hidden = false; $('go').blur();
 }
 const count = () => Math.min(48, 32 + G.level * 3);
-function card(t, m, b, stats) { release(); $('ttl').textContent = t; $('msg').textContent = m; $('go').textContent = b; $('how').hidden = !!stats; $('res').hidden = !stats; if (stats) $('res').innerHTML = stats.map(([k, v]) => `<div><b>${v}</b>${k}</div>`).join(''); $('menu').hidden = false; $('hud').hidden = true }
-const nf = n => Math.round(n).toLocaleString('pl-PL');
+function card(t, m, b, stats) { release(); $('ttl').textContent = t; $('msg').textContent = m; $('go').textContent = b; $('how').hidden = !!stats; $('res').hidden = !stats; if (stats) $('res').innerHTML = stats.map(([k, v]) => `<div${v < 0 ? ' class="neg"' : ''}><span>${k}</span><b>${v > 0 ? '+' : ''}${nf(v)}</b></div>`).join(''); $('menu').hidden = false; $('hud').hidden = true }
+const nf = n => Math.round(n).toLocaleString('pl-PL', { useGrouping: 'always' }).replace('-', '−');
 function over(why) {
-  G.state = 'over'; hush(); if (why === 'lost') sayIn('bye', .2); const rec = G.score > G.best; if (rec) { G.best = Math.round(G.score); store.set('poscig-best', G.best) }
-  setTimeout(() => card(why === 'lost' ? 'Uciekł ci' : 'Radiowóz rozbity', why === 'lost' ? 'Zniknął w korku. Trzymaj gaz i szukaj luk, a przejazdy o włos dadzą ci turbo.' : 'Za dużo zderzeń. Czasem szybciej jest przyhamować i poczekać na lukę.', 'Jeszcze raz', [['punkty', nf(G.score)], [rec ? 'nowy rekord' : 'rekord', nf(G.best)], ['zatrzymani', G.busts]]), 1100); pop(why === 'lost' ? 'Uciekł!' : 'Koniec jazdy!', 1); beep([392, 311, 233]);
+  G.state = 'over'; hush(); if (why === 'lost') sayIn('bye', .2); const rec = G.score > G.best; if (rec) { G.best = Math.round(G.score); store.set('poscig-best2', G.best) }
+  setTimeout(() => card(why === 'lost' ? 'Uciekł ci' : 'Radiowóz rozbity', why === 'lost' ? 'Zniknął w korku. Przejazdy o włos dają turbo, żeby go dogonić.' : 'Za dużo zderzeń. Każdy cywil to też punkty na minusie.', 'Jeszcze raz', [
+    [`Trasa: ${(G.t.m / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`, G.t.m * PTS.m], [`Uderzenia: ${G.t.hits}`, G.t.hitP], [`Zatrzymani: ${G.busts}`, G.t.bustP], [`Trafieni cywile: ${G.t.civ}`, G.t.civP], [rec ? 'Razem, nowy rekord!' : `Razem (rekord ${nf(G.best)})`, G.score]]), 1100); pop(why === 'lost' ? 'Uciekł!' : 'Koniec jazdy!', 1); beep([392, 311, 233]);
 }
 function pause() { if (G.state !== 'run' && G.state !== 'bust') return; if (src) hush(); G.was = G.state; G.state = 'pause'; card('Pauza', 'Uciekinier też czeka.', 'Jedź dalej') }
 function resume() { G.state = G.was; audio(); $('menu').hidden = true; $('hud').hidden = false; $('go').blur() }
-$('go').onclick = () => G.state === 'pause' ? resume() : G.state === 'menu' && G.saved ? start(G.saved.level, G.saved.score) : start();
+$('go').onclick = () => G.state === 'pause' ? resume() : G.state === 'menu' && G.saved ? start(G.saved.level, G.saved.score, G.saved.t) : start();
 $('pause').onclick = pause;
 const showMute = () => $('mute').classList.toggle('off', mute); showMute();
 $('mute').onclick = () => { mute = !mute; store.set('poscig-mute', mute ? '1' : '0'); showMute(); if (A) A.out.gain.value = mute ? 0 : .5; $('mute').blur() };
 
+/* kara za cywila: raz na zderzenie z danym autem */
+function civil(c, p) {
+  if (c.fine > time) return; c.fine = time + 2.5; G.score += p; G.t.civ++; G.t.civP += p; G.t.lvCiv++; pop(`Cywil! −${nf(-p)}`, 1); beep([220, 165], .2); if (F.s - ME.s < 260) sayIn('civ', .45);
+}
 function hurt(n) { G.arm = Math.max(0, G.arm - n); G.combo = 0; if (G.arm <= 0 && G.state === 'run') { burst(ME.x, 1, ME.s + 2, 20, ME.v, 1); over('wreck') } }
 function shove(c, dir, dv) { c.wreck = .01; c.vx = dir * rnd(4, 8); c.spin = -dir * rnd(2, 4.5); c.v += dv }
 function crash(c) {
@@ -483,9 +502,9 @@ function crash(c) {
   const dir = Math.sign(dx) || 1, rel = ME.v - c.v;
   if (px < .75 && px < ps && ps > .5) {   // otarcie bokiem
     ME.x = clamp(ME.x + dir * px, XMIN, XMAX); ME.tx = clamp(ME.x + dir * .5, XMIN, XMAX); ME.vx = dir * 4; if (ME.x === XMIN || ME.x === XMAX) c.x -= dir * px; if (!c.heavy) c.push = -dir * .5;
-    if (c.hit <= 0) { c.hit = .5; hurt(5); ME.v -= Math.min(5, Math.max(0, rel) * .15); burst((ME.x + c.x) / 2, .7, ME.s, 14, ME.v); noise(.5, 2400, .25, 'bandpass'); shake(.35) }
+    if (c.hit <= 0) { c.hit = .5; civil(c, PTS.scrape); hurt(5); ME.v -= Math.min(5, Math.max(0, rel) * .15); burst((ME.x + c.x) / 2, .7, ME.s, 14, ME.v); noise(.5, 2400, .25, 'bandpass'); shake(.35) }
   } else if (ds < 0) {                    // najechanie od tyłu
-    if (rel > 0) { hurt(clamp(rel * (c.heavy ? .95 : .7), 3, 34)); burst(ME.x, .7, ME.s + 2.3, 22, ME.v); burst(ME.x, 1, ME.s + 2.3, 5, ME.v, 1); noise(.9, rel > 12 ? 900 : 1600, .5); shake(clamp(rel * .04, .3, 1.2)); turbo = 0; if (rel > 12 && G.state === 'run' && F.s - ME.s < 170) sayIn('crash', .5);
+    if (rel > 0) { civil(c, rel < 5 ? PTS.scrape : c.heavy ? PTS.heavy : PTS.crash); hurt(clamp(rel * (c.heavy ? .95 : .7), 3, 34)); burst(ME.x, .7, ME.s + 2.3, 22, ME.v); burst(ME.x, 1, ME.s + 2.3, 5, ME.v, 1); noise(.9, rel > 12 ? 900 : 1600, .5); shake(clamp(rel * .04, .3, 1.2)); turbo = 0;
       if (!c.heavy && rel > 7) { shove(c, -dir, rel * .55); ME.v = c.v - rel * .35 } else { ME.v = c.v - 3; c.v += 1 } }
     ME.s = Math.min(ME.s, c.s - (ME.l + c.l) / 2 + .1);
   } else { c.v = ME.v - 3; ME.v += 1.5; c.s = ME.s - (ME.l + c.l) / 2; if (c.hit <= 0) { c.hit = 1; hurt(4); noise(.5, 1200, .3); shake(.3) } }
@@ -497,11 +516,11 @@ function ram() {
   if (sideHit) { F.x = clamp(F.x + dir * px, XMIN, XMAX); F.vx = dir * 7; ME.vx = -dir * 4; ME.x -= dir * .1; ME.tx = ME.x - dir * .6 } else if (ds > 0) { F.s = ME.s + (ME.l + F.l) / 2; } else { ME.s = F.s + (ME.l + F.l) / 2 }
   if (F.safe > 0) { if (!sideHit && ds > 0 && rel > 0) ME.v = F.v; return }
   const hard = !sideHit && rel > 11 ? 2 : 1; F.hp -= hard; F.safe = 1; if (!sideHit) { const v = F.v; F.v += 7 + Math.max(0, rel) * .4; ME.v = Math.min(ME.v, v + 1) }
-  G.score += 250 * hard; burst((ME.x + F.x) / 2, .7, (ME.s + F.s) / 2, 26, ME.v); burst(F.x, .9, F.s - 2, 4, F.v, 1); noise(.8, 1300, .4); shake(.6);
+  const hp = PTS.hit * hard; G.score += hp; G.t.hits++; G.t.hitP += hp; burst((ME.x + F.x) / 2, .7, (ME.s + F.s) / 2, 26, ME.v); burst(F.x, .9, F.s - 2, 4, F.v, 1); noise(.8, 1300, .4); shake(.6);
   [...$('pips').children].forEach((p, i) => p.className = i < F.hp ? 'on' : '');
-  if (F.hp <= 0) { F.down = 1; F.spin = dir * 5; F.vx = dir * 5; G.state = 'bust'; G.tEnd = 3.6; G.slow = .9; G.busts++; const b = 1500 + G.level * 500; G.score += b; G.arm = Math.min(100, G.arm + 40); pop(`Zatrzymany! +${nf(b)}`); beep([523, 659, 784, 1047]); hush(); sayIn('bust', 1.1) } else say('ram', 1), pop(hard > 1 ? 'Mocne trafienie!' : 'Trafiony!');
+  if (F.hp <= 0) { F.down = 1; F.spin = dir * 5; F.vx = dir * 5; G.state = 'bust'; G.tEnd = 3.6; G.slow = .9; G.busts++; const clean = !G.t.lvCiv, b = PTS.bust + G.level * 500 + (clean ? PTS.clean : 0); G.score += b; G.t.bustP += b; G.arm = Math.min(100, G.arm + 40); pop(clean ? `Czysta robota! +${nf(b)}` : `Zatrzymany! +${nf(b)}`); beep([523, 659, 784, 1047]); hush(); sayIn('bust', 1.1) } else say('ram', 1), pop(`${hard > 1 ? 'Mocne trafienie' : 'Trafiony'}! +${nf(hp)}`);
 }
-function nextLevel() { G.state = 'swap'; $('fade').style.opacity = 1; setTimeout(() => { G.level++; setTheme(THEMES[G.level % 4]); traffic(count()); ME.v = Math.max(ME.v, 36); suspect(); $('fade').style.opacity = 0; G.state = G.state === 'swap' ? 'run' : G.state }, 420) }
+function nextLevel() { G.state = 'swap'; $('fade').style.opacity = 1; setTimeout(() => { G.level++; G.t.lvCiv = 0; setTheme(THEMES[G.level % 4]); traffic(count()); ME.v = Math.max(ME.v, 36); suspect(); $('fade').style.opacity = 0; G.state = G.state === 'swap' ? 'run' : G.state }, 420) }
 
 function step(dt) {
   const play = G.state === 'run', demo = G.state === 'menu';
@@ -526,6 +545,7 @@ function step(dt) {
   }
   if (play && !F.down) {
     const gap = F.s - ME.s; F.close = gap < 15 && gap > 0 ? (F.close || 0) + dt : 0; if (F.close > 1.4) { F.close = -3; say('near') }
+    if ((F.chat -= dt) < 0) { F.chat = rnd(6, 10); say(gap > 210 ? 'far' : 'idle') }
     if ((F.toss -= dt) < 0) { if (gap > 26 && gap < 170) { toss(); F.toss = Math.max(2.2, rnd(4, 7) - G.level * .5) } else F.toss = .4 }
   }
   talk -= dt; talkGap -= dt; F.wave = (F.wave || 0) - dt; if (queued && (queued.t -= dt) < 0) { const k = queued.k; queued = null; say(k, 1) }
@@ -547,10 +567,10 @@ function step(dt) {
     c.s += c.v * dt; const d = c.s - ME.s;
     if (play && !c.wreck) crash(c);
     if (d < -4 && !c.near) { c.near = true; const gap = Math.abs(c.x - ME.x) - (c.w + ME.w) / 2, rel = ME.v - c.v;
-      if (play && !c.wreck && c.hit <= 0 && rel > 11 && gap < 1.05) { G.combo++; G.comboT = 3.5; const p = 50 * G.combo; G.score += p; turbo = Math.min(11, turbo + 3.2); noise(.35, 1500, .28, 'bandpass'); if (G.combo > 1) pop(`O włos! ×${G.combo}`); else pop('O włos!'); beep([500 + Math.min(G.combo, 10) * 60], .1) } } else if (d > 6) c.near = false;
+      if (play && !c.wreck && c.hit <= 0 && rel > 11 && gap < 1.05) { G.combo++; G.comboT = 3.5; turbo = Math.min(11, turbo + 3.2); noise(.35, 1500, .28, 'bandpass'); if (G.combo > 1) pop(`O włos! Turbo ×${G.combo}`); else pop('O włos! Turbo'); beep([500 + Math.min(G.combo, 10) * 60], .1) } } else if (d > 6) c.near = false;
     if (d < -75) place(c, ME.s + 470, ME.s + 540, 1); else if (d > 620) place(c, ME.s - 70, ME.s - 45, -1);
   }
-  if (play) { G.score += ME.v * dt * .5; G.comboT -= dt; if (G.comboT < 0) G.combo = 0 }
+  if (play) { G.score += ME.v * dt * PTS.m; G.t.m += ME.v * dt; G.comboT -= dt; if (G.comboT < 0) G.combo = 0 }
   if (G.state === 'bust' && (G.tEnd -= dt) < 0) nextLevel();
   for (const p of bits) if (p.t > 0) { p.t -= dt / p.life; p.x += p.vx * dt; p.y = Math.max(.05, p.y + p.vy * dt); p.vy -= (p.smoke ? 0 : 16) * dt; p.s += p.vs * dt }
   const s = ME.s; bend.value.set((Math.sin(s / 610) * .55 + Math.sin(s / 247 + 1) * .45) * 2.3e-4, Math.sin(s / 430 + 2) * 5e-5); pan += bend.value.x * ME.v * dt * .55;
@@ -586,7 +606,7 @@ function draw(dt) {
   const sy = $('say'), talking = talk > 0; sy.style.opacity = talking ? 1 : 0;
   if (talking) { const w = sy.offsetWidth / 2, ok = z < -3, px = ok ? (v3.x * .5 + .5) * innerWidth : innerWidth / 2, py = ok ? (.5 - v3.y * .5) * innerHeight - 30 : innerHeight * .4, x = clamp(px, w + 10, innerWidth - w - 10); sy.style.transform = `translate(${x}px,${Math.max(py, sy.offsetHeight + 20)}px) translate(-50%,-100%)`; sy.lastChild.style.left = clamp(px - x + w, 16, w * 2 - 16) + 'px' }
   const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t };
-  set('dist', String(Math.max(0, Math.round(gap - 4)))); set('kmh', String(Math.round(ME.v * 3.6))); set('pts', nf(G.score)); set('combo', G.combo > 1 ? `seria ×${G.combo}` : '');
+  set('dist', String(Math.max(0, Math.round(gap - 4)))); set('kmh', String(Math.round(ME.v * 3.6))); set('pts', nf(G.score)); set('combo', G.combo > 1 ? `turbo ×${G.combo}` : ''); $('pts').classList.toggle('neg', G.score < 0);
   $('dbar').firstChild.style.transform = `scaleX(${clamp(1 - gap / LOST, 0, 1)})`; $('dbar').classList.toggle('bad', gap > LOST * .62); $('arm').firstChild.style.transform = `scaleX(${G.arm / 100})`; $('arm').classList.toggle('bad', G.arm < 35);
   $('hurt').style.opacity = clamp(G.shake * .8, 0, .7); $('gas').classList.toggle('on', !!inp.gas); $('brake').classList.toggle('on', !!inp.brake);
 }
@@ -606,6 +626,6 @@ function boot(data) {
   size(); for (let i = 0; i < 4; i++) buildChunk(i); setTheme(THEMES[0]); ME.v = 30; traffic(26); requestAnimationFrame(frame);
 }
 self.poscig = { G, ME, F, cars, step, pilot, inp, keys, start, setTheme, THEMES, junk, spills, toss, say, SAY };
-const hot = self.claude?.hot; hot?.snapshot?.(() => /run|bust|pause|swap/.test(G.state) ? { level: G.level, score: G.score } : {});
+const hot = self.claude?.hot; hot?.snapshot?.(() => /run|bust|pause|swap/.test(G.state) ? { level: G.level, score: G.score, t: G.t } : {});
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
