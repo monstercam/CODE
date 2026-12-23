@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pościg na autostradzie</title>
-<meta name="claude:search" content="Gra 3D: policyjny pościg na zatłoczonej autostradzie. Gracz prowadzi radiowóz widziany z tyłu, skręca przesuwając palcem, a gaz i hamulec ma po lewej stronie ekranu. Omija auta, zbiera punkty za trasę i za taranowanie uciekiniera, a traci je za uderzenie w cywilów. Uciekinier krzyczy przez okno i wyrzuca na drogę śmieci, opony i bańki z olejem. Broń ze skrzynki na poboczu pozwala przestrzelić mu opony. Pola rzepaku, zachód słońca, noc i mgła. Highway police chase, traffic racer, car game.">
+<meta name="claude:search" content="Gra 3D: policyjny pościg na zatłoczonej autostradzie. Gracz prowadzi radiowóz widziany z tyłu, skręca przesuwając palcem, a gaz i hamulec ma po lewej stronie ekranu. Omija auta, zbiera punkty za trasę i za taranowanie uciekiniera, a traci je za uderzenie w cywilów. Uciekinier krzyczy przez okno i wyrzuca na drogę śmieci, opony i bańki z olejem. Broń ze skrzynki na poboczu pozwala przestrzelić mu opony, a podtlenek daje zryw. Pola rzepaku, zachód słońca, noc i mgła. Highway police chase, traffic racer, car game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
@@ -43,6 +43,9 @@ canvas{display:block;width:100%;height:100%}
 #gas.on{background:var(--blue)}#brake.on{background:var(--red)}
 #gun{right:calc(16px + var(--r));bottom:calc(20px + var(--b));width:104px;height:104px;border-radius:50%;border:4px solid #fff;background:var(--red);pointer-events:auto!important;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:15px;line-height:1;box-shadow:0 3px 0 #0d1b2a80;animation:gin .35s ease-out}
 #gun svg{width:54px;height:36px;fill:#fff}#gun:active{transform:scale(.93)}#gun.far{background:#0d1b2a99}#gun.bad{background:#0d1b2a99;border-color:#ff9c94;color:#ff9c94}#gun.bad svg{fill:#ff9c94}
+#nos{right:calc(134px + var(--r));bottom:calc(20px + var(--b));width:88px;height:88px;border-radius:50%;pointer-events:auto!important;cursor:pointer;background:conic-gradient(#4fc3ff var(--p,100%),#0d1b2acc 0);border:3px solid #fff;display:grid;place-items:center;box-shadow:0 3px 0 #0d1b2a80}
+#nos span{width:62px;height:62px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-weight:900;font-size:19px;padding-top:3px}
+#nos.on{transform:scale(.94)}#nos.on span{background:#fff;color:var(--blue)}#nos.low span{background:#0d1b2a;color:#ffffffa6}
 #ammo{position:absolute;top:-17px;left:0;right:0;display:flex;justify-content:center;gap:4px}#ammo i{width:7px;height:16px;border-radius:4px 4px 1px 1px;background:#ffd23c;border:1px solid #0d1b2a}
 @keyframes gin{0%{transform:scale(0)}70%{transform:scale(1.15)}100%{transform:none}}
 #mark{left:0;top:0;width:0;height:0;will-change:transform}
@@ -68,7 +71,7 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
 [hidden]{display:none!important}
 #fade{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
 @media(max-width:520px){#score{top:calc(132px + var(--t));left:calc(15px + var(--l));transform:none;text-align:left}#target{width:150px}#me{width:140px}}
-@media(max-height:460px){#menu{justify-content:flex-start}#card{width:min(430px,100%);margin-block:auto;padding:14px 20px}#how{margin-top:10px;padding-top:10px}#how svg{width:120px}#go{margin-top:10px;min-height:48px}h1{font-size:32px}#pedals{height:62vh;width:100px}#btns{top:calc(112px + var(--t))}#pop{top:72px;font-size:28px}}
+@media(max-height:460px){#menu{justify-content:flex-start}#card{width:min(470px,100%);margin-block:auto;padding:12px 20px}#menu{padding-block:14px}#card p{font-size:16px;line-height:1.25;margin-top:5px}#how p{font-size:15px;margin:0 0 4px}#how{margin-top:10px;padding-top:10px}#how svg{width:120px}#go{margin-top:10px;min-height:48px}h1{font-size:32px}#pedals{height:62vh;width:100px}#btns{top:calc(112px + var(--t))}#pop{top:72px;font-size:28px}}
 @media(prefers-reduced-motion:reduce){#pop.go{animation-name:popr}@keyframes popr{0%,80%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
@@ -89,15 +92,16 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
     </div>
     <div id="pedals"><div id="gas"><span></span>Gaz</div><div id="brake"><span></span>Hamulec</div></div>
     <div id="gun" role="button" aria-label="Strzel w oponę" hidden><div id="ammo"></div><svg viewBox="0 0 54 36"><path d="M4 7h42l4 3v7H29l-2 6h-7l-4 12H5l5-18H4zM21 17l-1 4h5l1-4z" fill-rule="evenodd"/></svg><span id="gunT">strzel</span></div>
+    <div id="nos" role="button" aria-label="Podtlenek, przytrzymaj"><span>NOS</span></div>
     <div id="pop" role="status"></div>
   </div>
   <div id="menu"><div id="card">
     <h1 id="ttl">Pościg na autostradzie</h1>
-    <p id="msg">Taranuj tylko uciekiniera. Punkty lecą za trasę i za uderzenia w jego auto, a za trafionych cywilów są minusowe. Na poboczu szukaj broni, żeby przestrzelić mu opony.</p>
+    <p id="msg">Taranuj uciekiniera, a cywilów omijaj, bo odejmują punkty. Na poboczu szukaj broni na jego opony.</p>
     <div id="res" hidden></div>
     <div id="how">
       <svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><rect x="2" y="2" width="146" height="88" rx="12"/><rect x="11" y="13" width="27" height="36" rx="5" fill="#fff"/><rect x="11" y="54" width="27" height="25" rx="5" fill="#e2231a"/><circle cx="95" cy="46" r="11" fill="#fff"/><path d="M75 46H54m7-8-8 8 8 8M115 46h21m-7-8 8 8-8 8"/></svg>
-      <div><p>Lewy kciuk: gaz u góry, hamulec na dole.</p><p>Prawy kciuk: przesuwaj, żeby skręcać.</p><p id="keys" hidden>Klawiatura: strzałki albo WASD, F strzał, P pauza.</p></div>
+      <div><p>Lewy kciuk: gaz u góry, hamulec na dole.</p><p>Prawy kciuk: przesuwaj, żeby skręcać. Przytrzymany NOS to podtlenek.</p><p id="keys" hidden>Klawiatura: strzałki, Shift NOS, F strzał, P pauza.</p></div>
     </div>
     <button id="go">Ruszaj</button>
   </div></div>
