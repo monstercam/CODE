@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Pościg na autostradzie</title>
+<meta name="claude:search" content="Gra 3D: policyjny pościg na zatłoczonej autostradzie. Gracz prowadzi radiowóz widziany z tyłu, skręca przesuwając palcem, a gaz i hamulec ma po lewej stronie ekranu. Omija auta, zbiera punkty za przejazdy o włos i taranuje uciekiniera. Pola rzepaku, zachód słońca, noc i mgła. Highway police chase, traffic racer, car game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--blue:#0b4da2;--red:#e2231a;--ink:#0d1b2a;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#79bfe6;color:#fff;font:600 16px/1.3 Overpass,"Arial Narrow",Arial,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud,#hud>*{position:absolute;pointer-events:none}
+#hud{inset:0}
+.sign{background:var(--blue);border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 3px var(--blue);padding:8px 12px 7px;font-variant-numeric:tabular-nums}
+.sign small{display:block;font-size:14px;line-height:1.2}
+.sign b{display:block;font-weight:900;font-size:30px;line-height:1.05;white-space:nowrap}
+.sign b i{font:600 15px Overpass,Arial,sans-serif}
+#target{left:calc(15px + var(--l));top:calc(15px + var(--t));width:158px}
+#me{right:calc(15px + var(--r));top:calc(15px + var(--t));width:148px}
+.bar{height:8px;border-radius:4px;background:#062f66;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;width:100%;background:#fff;transform-origin:0 0}
+.bar.bad i{background:#ff6257}
+#pips{display:flex;gap:4px;margin-top:6px}
+#pips i{flex:1;height:8px;border-radius:2px;background:#062f66}
+#pips i.on{background:#ff6257}
+#score{left:50%;top:calc(14px + var(--t));transform:translateX(-50%);font-weight:900;font-size:34px;line-height:1;text-align:center;color:#fff;text-shadow:0 2px 0 #0d1b2a,0 0 10px #0d1b2a99;font-variant-numeric:tabular-nums}
+#score small{display:block;font-weight:800;font-size:15px;margin-top:2px;min-height:19px}
+#btns{right:calc(12px + var(--r));top:calc(128px + var(--t));display:flex;gap:8px}
+#btns button{pointer-events:auto;width:46px;height:46px;border:2px solid #fff;border-radius:10px;background:var(--blue);padding:9px;cursor:pointer}
+#btns svg{display:block;width:100%;height:100%;fill:#fff;stroke:#fff}
+#mute.off .w{display:none}#mute:not(.off) .x{display:none}
+#pedals{left:calc(14px + var(--l));bottom:calc(18px + var(--b));width:92px;height:min(300px,58vh);display:grid;grid-template-rows:1.25fr 1fr;gap:12px}
+#pedals div{border-radius:14px;border:3px solid #fff;background:#0d1b2a8c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:16px;transition:transform .06s,background .06s}
+#pedals span{width:44px;height:26px;background:repeating-linear-gradient(#fff 0 4px,transparent 4px 9px)}
+#pedals .on{transform:scale(.94)}
+#gas.on{background:var(--blue)}#brake.on{background:var(--red)}
+#mark{left:0;top:0;width:0;height:0;will-change:transform}
+#mark::before{content:"";position:absolute;left:-13px;top:-20px;border:13px solid transparent;border-top:17px solid var(--red);border-bottom:0;filter:drop-shadow(0 1px 0 #fff)}
+#pop{left:50%;top:27%;width:min(92vw,560px);transform:translate(-50%,-50%);text-align:center;font-weight:900;font-size:clamp(26px,7vw,42px);line-height:1.05;text-shadow:0 2px 0 #0d1b2a,0 0 14px #0d1b2ab0;opacity:0}
+#pop.go{animation:pop 1.1s ease-out}
+#pop.bad{color:#ff8a80}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}22%,70%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-80%)}}
+#hurt{inset:0;box-shadow:inset 0 0 90px 20px var(--red);opacity:0}
+#menu{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;overflow:auto;padding:calc(20px + var(--t)) calc(16px + var(--r)) calc(22px + var(--b)) calc(16px + var(--l))}
+#card{margin-top:auto;width:min(560px,100%);background:var(--blue);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 5px var(--blue);padding:22px 22px 20px}
+h1{margin:0;font-weight:900;font-size:clamp(32px,8vw,46px);line-height:1.02;text-wrap:balance}
+#card p{margin:8px 0 0;font-size:17px;text-wrap:pretty}
+#how{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-top:16px;padding-top:16px;border-top:2px solid #ffffff59}
+#how svg{width:150px;display:block}
+#how p{margin:0 0 6px;font-size:16px;line-height:1.3}
+#res{display:flex;gap:26px;flex-wrap:wrap;margin-top:14px}
+#res div{font-size:15px}#res b{display:block;font-weight:900;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+#go{display:block;width:100%;margin-top:18px;min-height:56px;padding:6px 12px 3px;border:0;border-radius:12px;background:#fff;color:var(--blue);font:900 23px Overpass,Arial,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
+[hidden]{display:none!important}
+#fade{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+@media(max-width:520px){#score{top:calc(132px + var(--t));left:calc(15px + var(--l));transform:none;text-align:left}#target{width:150px}#me{width:140px}}
+@media(max-height:460px){#menu{justify-content:flex-start}#card{width:min(430px,100%);margin-block:auto;padding:14px 20px}#how{margin-top:10px;padding-top:10px}#how svg{width:120px}#go{margin-top:10px;min-height:48px}h1{font-size:32px}#pedals{height:62vh;width:100px}#btns{top:calc(112px + var(--t))}#pop{top:34%}}
+@media(prefers-reduced-motion:reduce){#pop.go{animation-name:popr}@keyframes popr{0%,80%{opacity:1}100%{opacity:0}}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="c" aria-label="Widok zza radiowozu na autostradę"></canvas>
+  <div id="hud" hidden>
+    <div id="hurt"></div>
+    <div id="mark"></div>
+    <div id="target" class="sign"><small>Uciekinier</small><b><span id="dist">100</span> <i>m</i></b><div class="bar" id="dbar"><i></i></div><div id="pips"></div></div>
+    <div id="score"><span id="pts">0</span><small id="combo"></small></div>
+    <div id="me" class="sign"><small>Radiowóz</small><b><span id="kmh">0</span> <i>km/h</i></b><div class="bar" id="arm"><i></i></div></div>
+    <div id="btns">
+      <button id="mute" aria-label="Dźwięk"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z" stroke="none"/><path class="w" d="M16 8.5q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke-width="2"/><path class="x" d="M16 9l6 6M22 9l-6 6" fill="none" stroke-width="2"/></svg></button>
+      <button id="pause" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" stroke="none"/></svg></button>
+    </div>
+    <div id="pedals"><div id="gas"><span></span>Gaz</div><div id="brake"><span></span>Hamulec</div></div>
+    <div id="pop" role="status"></div>
+  </div>
+  <div id="menu"><div id="card">
+    <h1 id="ttl">Pościg na autostradzie</h1>
+    <p id="msg">Dogoń uciekiniera i taranuj go, aż się zatrzyma. Nie daj mu zniknąć w korku.</p>
+    <div id="res" hidden></div>
+    <div id="how">
+      <svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><rect x="2" y="2" width="146" height="88" rx="12"/><rect x="11" y="13" width="27" height="36" rx="5" fill="#fff"/><rect x="11" y="54" width="27" height="25" rx="5" fill="#e2231a"/><circle cx="95" cy="46" r="11" fill="#fff"/><path d="M75 46H54m7-8-8 8 8 8M115 46h21m-7-8 8 8-8 8"/></svg>
+      <div><p>Lewy kciuk: gaz u góry, hamulec na dole.</p><p>Prawy kciuk: przesuwaj, żeby skręcać.</p><p id="keys" hidden>Klawiatura: strzałki albo WASD, P pauza.</p></div>
+    </div>
+    <button id="go">Ruszaj</button>
+  </div></div>
+  <div id="fade"></div>
+</div>
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
