@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Uwaga, kot!</title>
+<meta name="claude:search" content="Gra kolarska 3D na telefon i komputer, endless runner po polskich wsiach, lasach i polach. Blondynka na kolarzówce omija koty, psy, sarny i lisy, mieści się w zwężeniach drogi i ucieka przed wozem z miotłą. Low-poly, żółte znaki ostrzegawcze. Bike racing game, dodge the cat.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="box"><b id="dist">0 m</b><span id="score">0 pkt</span></div>
+    <div class="mid"><div id="helms" aria-label="Kaski"></div><div id="combo"></div></div>
+    <div class="box r"><b id="speed">0</b><span>km/h</span></div>
+  </div>
+  <div class="bars">
+    <label>Siły<i><u id="en"></u></i></label>
+    <label>Wóz z miotłą<i class="br"><u id="gap"></u></i></label>
+  </div>
+  <div id="warn"></div>
+  <div id="toast" role="status"></div>
+  <div id="pads">
+    <button id="gas" aria-label="Pedałuj"><svg viewBox="0 0 40 40"><path d="M20 7 34 25H6z"/></svg>Pedałuj</button>
+    <button id="brk" aria-label="Hamulec"><svg viewBox="0 0 40 40"><path d="M9 11h22v18H9z"/></svg>Hamulec</button>
+  </div>
+  <button id="bell" aria-label="Dzwonek"><svg viewBox="0 0 40 40"><path d="M20 5a3 3 0 0 1 3 3c5 1 8 5 8 11v7l4 5H5l4-5v-7c0-6 3-10 8-11a3 3 0 0 1 3-3zM15 33h10a5 5 0 0 1-10 0z"/></svg>Dzyń!</button>
+</div>
+<div id="bub" class="bub"></div><div id="bub2" class="bub cat"></div>
+<div id="sys"><button id="mute" aria-label="Dźwięk">Dźwięk: tak</button><button id="pause" hidden>Pauza</button></div>
+
+<main id="menu">
+  <h1>Uwaga, kot!</h1>
+  <p class="lead">Kolarzówka, wieś, las i cała zwierzyna, która akurat dziś musi przejść przez drogę.</p>
+  <button id="go">Jedziemy!</button>
+  <ul id="how"></ul>
+  <p class="small" id="best"></p>
+</main>
+<section id="over" hidden>
+  <h2 id="ot"></h2><p class="lead" id="ol"></p>
+  <dl id="stats"></dl>
+  <button id="again">Jeszcze raz</button>
+</section>
+<section id="paused" hidden><h2>Pauza</h2><button id="res">Jedziemy dalej</button></section>
+
+<script src="three.min.js"></script>
+<script src="models.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
