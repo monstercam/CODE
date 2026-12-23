@@ -437,13 +437,14 @@ function splash(x,y,n,sp){surf(x,y,_t);normal(x,y,_n);for(let i=0;i<n&&parts.len
 function particles(dt){for(const p of parts){p.t+=dt;p.vy-=620*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}parts=parts.filter(p=>p.t<p.l);for(const f of floats){f.t+=dt;f.up+=40*dt}floats=floats.filter(f=>f.t<1.6)}
 function puffDraw(){
   let i=0;for(const p of parts){const s=p.r*(1-p.t/p.l)*(1+p.t)*R.H/600;_m.makeScale(s,s,s).setPosition(p.x,p.y,p.z);spray.setMatrixAt(i++,_m)}spray.count=i;spray.instanceMatrix.needsUpdate=true;
-  const H=R.H,L=H*.36,D=H*DEP;i=0;
+  const H=R.H,L=H*.36,D=H*DEP;i=0;_f.subVectors(man.position,cam.position);const fl=_f.length()||1;
   for(let n=0;n<150;n++){const h1=(n*.61803)%1,h2=(n*.7548)%1,h3=(n*.5698)%1,ph=(h3+time*(.55+h1*.5))%1;let x,y,z,s;
     if(n<85){ // tam, gdzie warga uderza w wodę
       x=R.curl+L*(.42-h1*1.5)+Math.sin(n)*12;const near=smooth(-1.1,.42,(x-R.curl)/L);z=D*(.95+.25*h2)+ph*H*.12;y=Math.sin(ph*Math.PI)*H*(.05+.12*h2)*(1.2-near*.7);s=H*(.016+.03*h2)*(1-near*.35)}
     else{ // tocząca się ściana piany
       x=R.curl-L*(.1+h1*2.6);const a=h2*1.5+.05;z=D*(1.12-Math.cos(a)*.72)+H*.1;y=H*.68*(1-Math.sin(a*.95))*R.rise+Math.sin(time*6+n)*H*.02;s=H*(.03+.04*h3)*(1+.15*Math.sin(time*7+n*2))}
-    s*=R.peel;_m.makeScale(s,s*.85,s).setPosition(x,y,z);puffs.setMatrixAt(i++,_m)}
+    // Piana nie zasłania surfera: kłęby na linii kamera-surfer maleją
+    _a.set(x,y,z).sub(cam.position);const al=clamp(_a.dot(_f)/fl,0,fl*1.02);s*=R.peel*smooth(H*.1,H*.3,_a.addScaledVector(_f,-al/fl).length());_m.makeScale(s,s*.85,s).setPosition(x,y,z);puffs.setMatrixAt(i++,_m)}
   puffs.count=i;puffs.instanceMatrix.needsUpdate=true}
 // Ślad deski
 const TN=56,tG=new THREE.BufferGeometry();tG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TN*6),3));tG.setAttribute('color',new THREE.BufferAttribute(new Float32Array(TN*8),4));
@@ -469,9 +470,9 @@ function camera(dt){
   if(R.ph==='paddle'){ // z boku, żeby było widać nadciągającą falę
     wp.set(R.x-H*.75,_t.y+H*.42,_t.z+H*.95);wt.set(R.x+H*.12,_t.y*.7+H*.16,_t.z-H*.35)}
   else{
-    const tube=R.inTube?1:0,up=Math.max(0,-R.y);
-    wp.set(R.x-H*mix(.95,.78,wide)-tube*H*.05,H*(.52+tube*-.12)+up*.35+(_t.y-H*.5)*.22,D+H*mix(.82,.8,wide)-tube*H*.12);
-    wt.set(R.x+H*mix(.16,.36,wide),H*.36+(_t.y-H*.45)*.42,D*.42);
+    const tube=R.inTube?1:0,up=Math.max(0,-R.y),dz=_t.z-D*.3,hi=smooth(.55,0,R.y/H); // hi: jak wysoko na ścianie
+    wp.set(R.x-H*mix(1.2,1.08,wide)+tube*H*.12,H*(.6+tube*-.1)+up*.35+(_t.y-H*.5)*.22,D+H*mix(.3,.34,wide)-tube*H*.1+dz*.3);
+    wt.set(R.x+H*(mix(.2,.56,wide)-hi*mix(.52,.3,wide)),H*.34+(_t.y-H*.45)*.42+up*.3,D*.5+dz*.6);
     if(mode==='menu'){wt.x-=H*mix(.3,.62,wide);wt.y+=H*.12}
     if(R.ph==='out'||R.dead){wp.y+=H*.1;wt.x=R.x;wt.y=_t.y*.7+H*.1}}
   const k=snapCam?1:1-Math.exp(-dt*(R.ph==='paddle'?3:6));
@@ -575,5 +576,5 @@ function frame(now){
     $('day').hidden=R.ph==='paddle';$('day').firstChild.textContent=`${D.name}, ${D.h}`;$('day').querySelector('i').style.width=clamp(R.x/D.len*100,0,100)+'%'}
 }
 paintMute();menu();requestAnimationFrame(frame);
-window.swell={get run(){return R},get objs(){return objs},get heat(){return HT},get mode(){return mode},step,bot,start,go,tap,judge,finish,set day(i){HT.i=i;go()},set hold(v){hold=v}}; // do testów w konsoli
+window.swell={get run(){return R},get objs(){return objs},get heat(){return HT},get mode(){return mode},get screen(){return proj(new V3().copy(man.position))},step,bot,start,go,tap,judge,finish,set day(i){HT.i=i;go()},set hold(v){hold=v}}; // do testów w konsoli
 }
