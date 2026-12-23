@@ -17,7 +17,7 @@ const SHADOW = bendable(new THREE.MeshBasicMaterial({ color: 0x10202a, transpare
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.SphereGeometry(.5, 14, 10), blob: new THREE.IcosahedronGeometry(.5, 1),
   cyl: new THREE.CylinderGeometry(.5, .5, 1, 9), cone: new THREE.ConeGeometry(.5, 1, 7), pyr: new THREE.ConeGeometry(.7071, 1, 4),
-  taper: new THREE.CylinderGeometry(.38, .5, 1, 10), half: new THREE.SphereGeometry(.5, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+  cut: new THREE.CylinderGeometry(.5, .5, 1, 20, 1, false, 0, 5.2), taper: new THREE.CylinderGeometry(.38, .5, 1, 10), half: new THREE.SphereGeometry(.5, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
   ring: new THREE.TorusGeometry(.5, .035, 6, 26), roof: new THREE.CylinderGeometry(.577, .577, 1, 3)
 };
 // część: [bryła, kolor, [x,y,z], [sx,sy,sz], [rx,ry,rz], gładka?]
@@ -178,7 +178,9 @@ for (const [k, p] of Object.entries({
   kapliczka: [['box', '#fff', [0, .9, 0], [1, 1.8, 1]], ['box', '#4f86c6', [-.51, 1.15, 0], [.04, .8, .55]], ['box', '#4f86c6', [.51, 1.15, 0], [.04, .8, .55]], ['pyr', '#c8452e', [0, 2.15, 0], [1, .75, 1], [0, Math.PI / 4, 0]], ['box', '#444', [0, 2.8, 0], [.06, .6, .06]], ['box', '#444', [0, 2.88, 0], [.3, .06, .06]]],
   kosciol: [['box', '#fff4dc', [0, 3, -4], [6, 6, 10]], ['roof', '#b23b2b', [0, 7.1, -4], [6.6, 10.4, 4.2], [-Math.PI / 2, 0, 0]], ['box', '#fff9ea', [0, 5, 2], [3.4, 10, 3.4]], ['pyr', '#3f7f6b', [0, 12.2, 2], [3.7, 4.6, 3.7], [0, Math.PI / 4, 0]], ['cyl', '#fff', [0, 8.3, 3.72], [1.5, .06, 1.5], [Math.PI / 2, 0, 0]], ['box', '#222', [0, 8.55, 3.78], [.1, .6, .04]], ['box', '#7a4a2a', [0, 1.3, 3.72], [1.4, 2.6, .1]]],
   kiosk: [['box', '#e8f1f4', [0, 1.3, 0], [2, 2.6, 2.6]], ['box', '#d9252a', [0, 2.75, 0], [2.5, .35, 3]], ['box', '#7fb3cc', [-1.01, 1.55, 0], [.05, 1.1, 2]], ['box', '#7fb3cc', [1.01, 1.55, 0], [.05, 1.1, 2]]],
-  paczek: [['ball', '#c9772e', [0, 0, 0], [.52, .34, .52], [0, 0, 0], true], ['half', '#ff9ec4', [0, .02, 0], [.5, .36, .5], [0, 0, 0], true], ...[[.12, .05], [-.1, .12], [.02, -.14], [-.15, -.07]].map(([x, z], i) => ['box', ['#fff', '#ffd21f', '#46c2e8', '#fff'][i], [x, .18, z], [.09, .03, .03], [0, i, 0]])],
+  sernik: [['cut', '#f3cf83', [0, 0, 0], [.62, .26, .62], [0, 0, 0], true], ['cut', '#b8702c', [0, .12, 0], [.63, .06, .63], [0, 0, 0], true], ['cut', '#4a2110', [0, .145, 0], [.57, .04, .57], [0, 0, 0], true], ['ball', '#7a3f19', [.08, .167, -.1], [.24, .02, .17], [0, 0, 0], true],
+    ...[0, 5.2].map(a => ['box', '#fff3cf', [Math.sin(a) * .152, -.01, Math.cos(a) * .152], [.02, .23, .3], [0, a, 0]]),
+    ...Array.from({ length: 10 }, (_, i) => { const a = .25 + i / 9 * 4.7; return ['box', i % 2 ? '#f4e6c6' : '#dcc493', [Math.sin(a) * .335, -.07, Math.cos(a) * .335], [.24, i % 2 ? .15 : .19, .014], [.3, a, i % 2 ? .1 : -.1]]; })],
   bidon: [['cyl', '#2fa8f0', [0, 0, 0], [.32, .56, .32], [0, 0, 0], true], ['cyl', '#fff', [0, .02, 0], [.335, .16, .335], [0, 0, 0], true], ['taper', '#fff', [0, .34, 0], [.28, .14, .28], [0, 0, 0], true], ['cyl', '#ffd21f', [0, .46, 0], [.1, .14, .1]]],
   kask: [['half', '#fff', [0, -.1, 0], [.62, .62, .78], [0, 0, 0], true], ...[-.15, 0, .15].map(x => ['box', '#ff5a5f', [x, .18 - Math.abs(x) * .4, 0], [.06, .06, .5]])],
   dziura: [['cyl', '#26292d', [0, .02, 0], [1.1, .02, .8]], ['cyl', '#17191c', [.08, .03, .04], [.8, .02, .55]]],

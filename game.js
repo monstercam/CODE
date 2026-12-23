@@ -2,7 +2,7 @@
 // Kwestie: [plik w audio/, tekst w dymku]
 const LINES = {
   kot: ['kot-odpowiedz', 'Co ty, kurwa, miauczysz?!'], pies: ['szczekasz', 'Co ty, kurwa, szczekasz?!'], sarna: ['leziesz', 'Gdzie ty, kurwa, leziesz?!'],
-  lis: ['paczek', 'Oddawaj pączka, kurwa, rudzielcu!'], gleba: ['kolano', 'O kurwaaa! Moje kolano!'], zwez: ['zwezil', 'Kto to, kurwa, tak zwęził?!'],
+  lis: ['serniczek', 'Oddawaj serniczek, kurwa, rudzielcu!'], gleba: ['kolano', 'O kurwaaa! Moje kolano!'], zwez: ['zwezil', 'Kto to, kurwa, tak zwęził?!'],
   pcha: ['pchasz', 'Gdzie się, kurwa, pchasz?!'], dziura: ['dziura', 'Co to, kurwa, za dziura?!'], miotla: ['gonisz', 'Co mnie, kurwa, gonisz?!'],
   mafia: ['gapicie', 'No i co się, kurwa, gapicie?!'], owlos: ['owlos', 'Uff, o włos!']
 };
@@ -14,7 +14,7 @@ const hash = n => { const x = sin(n * 127.1 + 11.7) * 43758.5453; return x - flo
 /* ---------- Trasa ---------- */
 const LEN = 420, BIOMES = ['wies', 'pola', 'las', 'jezioro', 'wies', 'gory', 'las', 'pola'];
 const GRASS = { wies: '#79b84b', pola: '#a9bd4a', las: '#4c8a43', jezioro: '#6fb560', gory: '#7fae62' };
-const TOWNS = ['Kocia Górka', 'Psia Wólka', 'Mruczkowo', 'Burkowice', 'Miauczyn Dolny', 'Szczekociny Małe', 'Pączkowo', 'Stare Pedały'];
+const TOWNS = ['Kocia Górka', 'Psia Wólka', 'Mruczkowo', 'Burkowice', 'Miauczyn Dolny', 'Szczekociny Małe', 'Sernikowo', 'Stare Pedały'];
 const NAMES = { pola: 'Pola i wiatr w twarz', las: 'Las: sarny i lisy', jezioro: 'Nad jeziorem', gory: 'Podjazd pod przełęcz' };
 let seed = 1, zones = {};
 const biome = k => BIOMES[((k % 8) + 8) % 8];
@@ -183,7 +183,7 @@ function spawn(s) {
   else if (B === 'las' || B === 'gory') { if (random() < .58) { const d = side(), n = 1 + (random() < .4) + (k > 5 && random() < .4); for (let i = 0; i < n; i++) animal('sarna', s + i * 1.6, d, { lag: i * .45 }); } else animal('lis', s, side()); }
   else animal(pick(['kot', 'pies', 'lis', 'lis', 'sarna']), s, side());
 }
-function line(s, n, fx, y = .5) { for (let i = 0; i < n; i++) add('paczek', s + i * 2.4, fx(i), new THREE.Mesh(PROP.paczek, MAT), { y, r: .8 }); }
+function line(s, n, fx, y = .5) { for (let i = 0; i < n; i++) add('sernik', s + i * 2.4, fx(i), new THREE.Mesh(PROP.sernik, MAT), { y, r: .8 }).m.rotation.x = .75; }
 function mafia() { const s = G_.s + 75; if (near(s, 12)) return; const hole = rnd(-2, 2); for (let x = -2.8; x < 3; x += .8) if (abs(x - hole) > 1.15) { const e = animal('kot', s + rnd(-.3, .3), 1, { x, st: 'sit', maf: true }); e.m.rotation.y = 0; } ents = ents.filter(e => e.maf || e.s < G_.s + 50 || e.s > s + 15 || (world.remove(e.m), false)); G_.next = max(G_.next, s + 30); toast('Kocia mafia pamięta!'); setTimeout(() => say('mafia'), 700); G_.catsRow = 0; }
 
 /* ---------- Komunikaty ---------- */
@@ -209,7 +209,7 @@ function hit(e) {
     e.st = 'flee'; e.d2 = e.x > G_.x ? 1 : -1; e.vy = 3.2; const d = SND.play('kot', 1, rnd(.95, 1.08)) || 1.2; $('bub2').textContent = 'MIAAAU! Khhhsss!'; catB = { e, t: 1.5 }; stumble(.42); G_.cats++; G_.catsRow++; G_.score = max(0, G_.score - 50);
     setTimeout(() => say('kot'), min(d, 1.6) * 750); if (G_.catsRow >= 3) setTimeout(() => mode === 'play' && mafia(), 5200);
   } else if (e.type === 'sarna') { e.st = 'flee'; e.d2 = Math.sign(e.vx) || 1; crash('sarna', 'Sarna miała pierwszeństwo.'); }
-  else if (e.type === 'lis') { e.st = 'flee'; e.d2 = Math.sign(e.vx) || 1; stumble(.5); G_.en = max(0, G_.en - 22); G_.bun = max(0, G_.bun - 1); say('lis'); toast('Lis zwinął pączka'); }
+  else if (e.type === 'lis') { e.st = 'flee'; e.d2 = Math.sign(e.vx) || 1; stumble(.5); G_.en = max(0, G_.en - 22); G_.bun = max(0, G_.bun - 1); say('lis'); toast('Lis zwinął serniczek'); }
   else if (e.type === 'pies') { e.st = 'flee'; e.d2 = -e.d; stumble(.35); say('pies'); toast('Hau! I po skarpetce'); }
 }
 function respawn() { const w = road(G_.s); G_.x = G_.tx = w.c; G_.v = 0; G_.inv = 2.6; G_.crash = 0; G_.y = 0; G_.vy = 0; G_.grass = 0; if (G_.lives <= 0) over(); }
@@ -277,9 +277,9 @@ function step(dt) {
     else if (e.type === 'dziura') { if (!e.done && abs(ds) < .6 && abs(dx) < e.r && g.y < .1 && g.crash <= 0 && !auto) { e.done = true; stumble(.62); say('dziura'); } }
     else if (e.type === 'rampa') { if (!e.done && ds < .3 && ds > -.8 && abs(dx) < e.r && g.y <= 0 && g.v > 4) { e.done = true; g.vy = 3.4 + g.v * .13; g.y = .3; if (!auto) { SND.tone(300, .35, .15, 'triangle', 0, 900); points(40); } } }
     else if (abs(ds) < .9 && abs(dx) < e.r && g.crash <= 0 && g.y < e.y + .9 && g.y + 1.9 > e.y) { // przedmioty
-      e.dead = true; if (!auto) { if (e.type === 'paczek') { g.bun++; g.en = min(100, g.en + 7); points(15); SND.pick(g.bun % 6); } else { g.en = 100; g.tired = false; points(50); SND.good(); toast('Bidon! Pełna moc'); } }
+      e.dead = true; if (!auto) { if (e.type === 'sernik') { g.bun++; g.en = min(100, g.en + 7); points(15); SND.pick(g.bun % 6); } else { g.en = 100; g.tired = false; points(50); SND.good(); toast('Bidon! Pełna moc'); } }
     }
-    if (e.type === 'paczek' || e.type === 'bidon') { e.m.rotation.y += dt * 2.5; e.m.position.y = e.y + sin(g.t * 3 + e.s) * .07; } else e.m.position.y = (e.y || 0) + (e.st === 'wait' || abs(e.x) < 9 ? 0 : groundY(e.x, e.s));
+    if (e.type === 'sernik' || e.type === 'bidon') { e.m.rotation.y += dt * 2.5; e.m.position.y = e.y + sin(g.t * 3 + e.s) * .07; } else e.m.position.y = (e.y || 0) + (e.st === 'wait' || abs(e.x) < 9 ? 0 : groundY(e.x, e.s));
     e.m.position.x = e.x; e.m.position.z = -e.s; if (ds < -22 || e.s > g.s + 330) e.dead = true;
   }
   ents = ents.filter(e => !e.dead || (world.remove(e.m), false));
@@ -323,14 +323,14 @@ function play() { SND.start(); reset(); hl = -1; warnKey = 'x'; warn([]); Object
 function title(g) { return g.cats === 0 && g.s > 800 ? 'Przyjaciółka kotów' : g.cats >= 5 ? 'Postrach kotów' : g.s > 3000 ? 'Królowa szos' : g.near > 8 ? 'Mistrzyni „o włos”' : g.s > 1200 ? 'Góralka z krwi i kości' : 'Dobra rozgrzewka'; }
 function over() {
   if (mode !== 'play') return; const g = G_, sc = floor(g.score), rec = sc > best; if (rec) { best = sc; try { localStorage.setItem('uwaga-kot', best); } catch {} }
-  $('ot').textContent = title(g); $('ol').textContent = g.why + (rec ? ' Ale to nowy rekord!' : ''); $('stats').innerHTML = [['Wynik', sc], ['Rekord', best], ['Dystans', (g.s / 1000).toFixed(2).replace('.', ',') + ' km'], ['Najszybciej', Math.round(g.vmax * 3.6) + ' km/h'], ['Potrącone koty', g.cats], ['O włos', g.near], ['Pączki', g.bun]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('ot').textContent = title(g); $('ol').textContent = g.why + (rec ? ' Ale to nowy rekord!' : ''); $('stats').innerHTML = [['Wynik', sc], ['Rekord', best], ['Dystans', (g.s / 1000).toFixed(2).replace('.', ',') + ' km'], ['Najszybciej', Math.round(g.vmax * 3.6) + ' km/h'], ['Potrącone koty', g.cats], ['O włos', g.near], ['Serniczki baskijskie', g.bun]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   SND.ride(1, 0, false, false); show('over');
 }
 function pause() { if (mode === 'play') { show('pause'); SND.hold(true); } }
 $('go').onclick = $('again').onclick = play; $('pause').onclick = pause; $('res').onclick = () => { SND.hold(false); last = performance.now(); show('play'); };
 let muted = false; $('mute').onclick = () => { muted = !muted; SND.mute(muted); $('mute').textContent = 'Dźwięk: ' + (muted ? 'nie' : 'tak'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-$('how').innerHTML = [['Lewy kciuk', 'góra pedałuje, dół hamuje'], ['Prawy kciuk', 'przesuwaj po ekranie, żeby skręcać'], ['Dzwonek', 'płoszy koty, sarny i lisy (psów nie)'], ['Pączki i bidony', 'dodają sił, tunel za kolarzem też'], ['Zwężenia', 'zwolnij i traf, inaczej gleba'], ['Wóz z miotłą', 'jedzie za tobą, nie daj się zgarnąć']].map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('');
+$('how').innerHTML = [['Lewy kciuk', 'góra pedałuje, dół hamuje'], ['Prawy kciuk', 'przesuwaj po ekranie, żeby skręcać'], ['Dzwonek', 'płoszy koty, sarny i lisy (psów nie)'], ['Serniczki i bidony', 'dodają sił, tunel za kolarzem też'], ['Zwężenia', 'zwolnij i traf, inaczej gleba'], ['Wóz z miotłą', 'jedzie za tobą, nie daj się zgarnąć']].map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('');
 if (best) $('best').textContent = 'Twój rekord: ' + best + ' pkt'; else $('best').textContent = 'Klawiatura: strzałki albo WSAD, spacja to dzwonek. Uwaga: gra przeklina.';
 
 /* ---------- Sterowanie ---------- */

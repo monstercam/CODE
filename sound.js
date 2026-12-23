@@ -1,6 +1,6 @@
 // Pliki audio/*.mp3 oraz proste dźwięki syntetyzowane
 const SND = (() => {
-  const files = ['kot', 'kot-odpowiedz', 'pies', 'gleba', 'owlos', 'szczekasz', 'leziesz', 'paczek', 'kolano', 'zwezil', 'pchasz', 'dziura', 'gonisz', 'gapicie', 'muzyka'];
+  const files = ['kot', 'kot-odpowiedz', 'pies', 'gleba', 'owlos', 'szczekasz', 'leziesz', 'serniczek', 'kolano', 'zwezil', 'pchasz', 'dziura', 'gonisz', 'gapicie', 'muzyka'];
   let ctx, out, wind, windG, muted = false, musicSrc; const buf = {};
   function start() {
     if (ctx) { ctx.resume(); return; }
