@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pościg na autostradzie</title>
-<meta name="claude:search" content="Gra 3D: policyjny pościg na zatłoczonej autostradzie. Gracz prowadzi radiowóz widziany z tyłu, skręca przesuwając palcem, a gaz i hamulec ma po lewej stronie ekranu. Omija auta, zbiera punkty za przejazdy o włos i taranuje uciekiniera. Pola rzepaku, zachód słońca, noc i mgła. Highway police chase, traffic racer, car game.">
+<meta name="claude:search" content="Gra 3D: policyjny pościg na zatłoczonej autostradzie. Gracz prowadzi radiowóz widziany z tyłu, skręca przesuwając palcem, a gaz i hamulec ma po lewej stronie ekranu. Omija auta, zbiera punkty za przejazdy o włos i taranuje uciekiniera, który krzyczy przez okno i wyrzuca na drogę śmieci, opony i bańki z olejem. Pola rzepaku, zachód słońca, noc i mgła. Highway police chase, traffic racer, car game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
@@ -23,6 +23,9 @@ canvas{display:block;width:100%;height:100%}
 #me{right:calc(15px + var(--r));top:calc(15px + var(--t));width:148px}
 .bar{height:8px;border-radius:4px;background:#062f66;overflow:hidden;margin-top:5px}
 .bar i{display:block;height:100%;width:100%;background:#fff;transform-origin:0 0}
+#say{left:0;top:0;width:max-content;max-width:min(300px,78vw);background:#fff;color:var(--ink);font-weight:900;font-size:20px;line-height:1.12;padding:10px 14px 7px;border-radius:16px;box-shadow:0 3px 0 #0d1b2a66;opacity:0;transition:opacity .12s;text-align:center;text-wrap:balance}
+#say i{position:absolute;bottom:-11px;margin-left:-9px;border:9px solid transparent;border-top:12px solid #fff;border-bottom:0}
+#vig{inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 58%,#0d1b2a59 100%)}
 .bar.bad i{background:#ff6257}
 #pips{display:flex;gap:4px;margin-top:6px}
 #pips i{flex:1;height:8px;border-radius:2px;background:#062f66}
@@ -59,7 +62,7 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
 [hidden]{display:none!important}
 #fade{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
 @media(max-width:520px){#score{top:calc(132px + var(--t));left:calc(15px + var(--l));transform:none;text-align:left}#target{width:150px}#me{width:140px}}
-@media(max-height:460px){#menu{justify-content:flex-start}#card{width:min(430px,100%);margin-block:auto;padding:14px 20px}#how{margin-top:10px;padding-top:10px}#how svg{width:120px}#go{margin-top:10px;min-height:48px}h1{font-size:32px}#pedals{height:62vh;width:100px}#btns{top:calc(112px + var(--t))}#pop{top:34%}}
+@media(max-height:460px){#menu{justify-content:flex-start}#card{width:min(430px,100%);margin-block:auto;padding:14px 20px}#how{margin-top:10px;padding-top:10px}#how svg{width:120px}#go{margin-top:10px;min-height:48px}h1{font-size:32px}#pedals{height:62vh;width:100px}#btns{top:calc(112px + var(--t))}#pop{top:72px;font-size:28px}}
 @media(prefers-reduced-motion:reduce){#pop.go{animation-name:popr}@keyframes popr{0%,80%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
@@ -67,8 +70,10 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
 <div id="game">
   <canvas id="c" aria-label="Widok zza radiowozu na autostradę"></canvas>
   <div id="hud" hidden>
+    <div id="vig"></div>
     <div id="hurt"></div>
     <div id="mark"></div>
+    <div id="say"><span></span><i></i></div>
     <div id="target" class="sign"><small>Uciekinier</small><b><span id="dist">100</span> <i>m</i></b><div class="bar" id="dbar"><i></i></div><div id="pips"></div></div>
     <div id="score"><span id="pts">0</span><small id="combo"></small></div>
     <div id="me" class="sign"><small>Radiowóz</small><b><span id="kmh">0</span> <i>km/h</i></b><div class="bar" id="arm"><i></i></div></div>
@@ -81,7 +86,7 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
   </div>
   <div id="menu"><div id="card">
     <h1 id="ttl">Pościg na autostradzie</h1>
-    <p id="msg">Dogoń uciekiniera i taranuj go, aż się zatrzyma. Nie daj mu zniknąć w korku.</p>
+    <p id="msg">Dogoń uciekiniera i taranuj go, aż się zatrzyma. Uważaj na śmieci i olej, które wyrzuca z auta.</p>
     <div id="res" hidden></div>
     <div id="how">
       <svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><rect x="2" y="2" width="146" height="88" rx="12"/><rect x="11" y="13" width="27" height="36" rx="5" fill="#fff"/><rect x="11" y="54" width="27" height="25" rx="5" fill="#e2231a"/><circle cx="95" cy="46" r="11" fill="#fff"/><path d="M75 46H54m7-8-8 8 8 8M115 46h21m-7-8 8 8-8 8"/></svg>
@@ -92,6 +97,7 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
   <div id="fade"></div>
 </div>
 <script src="three.min.js"></script>
+<script src="voice.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
