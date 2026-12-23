@@ -8,7 +8,8 @@ const store = { get(k) { try { return localStorage.getItem(k) } catch { return n
 /* ---------- Ustawienia rozgrywki (metry, sekundy) ---------- */
 const LANES = [-5.4, -1.8, 1.8, 5.4], LANE_V = [33, 29, 26, 23];
 const XMIN = -6.9, XMAX = 9.3;          // za prawym pasem jest pas awaryjny
-const PTS = { hit: 500, bust: 1500, clean: 1000, m: .5, scrape: -150, crash: -400, heavy: -600 };   // punktacja; m = za metr trasy
+const PTS = { hit: 500, tyre: 250, bust: 1500, clean: 1000, m: .5, scrape: -150, crash: -400, heavy: -600 };   // punktacja; m = za metr trasy
+const GUN = { box: 3, max: 6, range: 160, first: 1300, late: 75 };   // naboje w skrzynce, limit, zasięg (m), pierwsza skrzynka (m), po ilu s pościgu broń dostaje się sama
 const VMAX = 61, VTURBO = 72, LOST = 420;
 const THEMES = [
   { name: 'dzień',  top: '#2f8fd0', mid: '#8fcdec', fog: '#d9ecf0', hill: '#9cc3c4', sun: '#fff8dc', sunY: .30, dir: 3.0, dirC: '#fff3d6', hemi: 1.9, sky: '#d4ecff', gnd: '#8a8a5a', night: 0 },
@@ -307,7 +308,7 @@ function setTheme(t) {
   const f = x.createLinearGradient(0, 150, 0, 212); f.addColorStop(0, t.fog + '00'); f.addColorStop(1, t.fog); x.fillStyle = f; x.fillRect(0, 150, 2048, 106); hillT.needsUpdate = true;
   scene.fog.color.set(t.fog); scene.fog.near = t.far ? 25 : 90; scene.fog.far = t.far || 520; R.setClearColor(t.fog);
   hemi.color.set(t.sky); hemi.groundColor.set(t.gnd); hemi.intensity = t.hemi; sun.color.set(t.dirC); sun.intensity = t.dir;
-  M.pool.opacity = t.night > .5 ? .3 : 0; M.pool.visible = t.night > .5; M.lamp.color.set(t.night > .2 ? '#ffe2a8' : '#dfe6e6'); beam.visible = t.night > .5; beam.material.opacity = .5; M.shade.opacity = t.night === 1 ? .75 : t.far ? .6 : .5; sun.castShadow = !lowEnd && !t.far && t.night < 1;
+  M.pool.opacity = t.night > .5 ? .3 : 0; M.pool.visible = t.night > .5; smk.material.color.set(t.night === 1 ? '#4a5a62' : t.night ? '#cdb9a8' : '#d5d9d8'); M.lamp.color.set(t.night > .2 ? '#ffe2a8' : '#dfe6e6'); beam.visible = t.night > .5; beam.material.opacity = .5; M.shade.opacity = t.night === 1 ? .75 : t.far ? .6 : .5; sun.castShadow = !lowEnd && !t.far && t.night < 1;
   const es = new T.Scene(), ec = document.createElement('canvas'); ec.width = 256; ec.height = 128; x = ec.getContext('2d'); const eg = x.createLinearGradient(0, 0, 0, 128);
   for (const [k, c] of [[0, t.top], [.3, t.mid], [.49, t.fog], [.5, '#59615f'], [.62, '#3c4244'], [1, '#2a2f31']]) eg.addColorStop(k, c); x.fillStyle = eg; x.fillRect(0, 0, 256, 128);
   x.fillStyle = t.night === 1 ? '#ffd79a' : '#ffffff'; if (t.night === 1) for (let i = 0; i < 12; i++) x.fillRect(i * 22, 22, 7, 5); else for (let i = 0; i < 9; i++) { x.globalAlpha = .6; x.beginPath(); x.ellipse(rnd(0, 256), rnd(18, 46), rnd(12, 26), rnd(3, 6), 0, 0, 7); x.fill() } x.globalAlpha = 1;
@@ -317,6 +318,7 @@ function setTheme(t) {
 /* Iskry i dym */
 const PN = 140, bits = [], pts = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), warp(new T.MeshBasicMaterial({ transparent: true, opacity: .75 })), PN); pts.frustumCulled = false; scene.add(pts);
 for (let i = 0; i < PN; i++) { bits.push({ t: 0 }); pts.setColorAt(i, col.set('#fff')) }
+const smk = new T.InstancedMesh(new T.PlaneGeometry(2.6, 2.6), warp(new T.MeshBasicMaterial({ map: M.pool.map, transparent: true, opacity: .6, depthWrite: false })), PN); smk.frustumCulled = false; smk.renderOrder = 2; scene.add(smk);   // miękki dym
 let bi = 0; const mtx = new T.Matrix4();
 function burst(x, y, s, n, v, smoke) { for (let i = 0; i < n; i++) { bi = (bi + 1) % PN; const p = bits[bi]; Object.assign(p, { t: 1, chunk: 0, life: smoke ? rnd(.6, 1.2) : rnd(.25, .6), x, y, s, vx: rnd(-1, 1) * (smoke ? 2 : 8), vy: smoke ? rnd(1, 3) : rnd(1, 7), vs: v * (smoke ? .5 : .9) + rnd(-5, 5), r: smoke ? rnd(.25, .5) : rnd(.04, .1), smoke }); pts.setColorAt(bi, col.set(smoke ? pick(['#cfd4d4', '#8d9596', '#b0b7b7']) : pick(['#fff1b0', '#ffc23d', '#ff8a2a']))) } pts.instanceColor.needsUpdate = true }
 
@@ -328,6 +330,7 @@ function drawGlows() {
   for (const c of [ME, F, ...cars]) { if (!c.g.visible || c.wreck > 1) continue; const S = SPEC[c.type], y = S.ty || (c.type === 'bus' ? 1.25 : .62), dx = c.w / 2 - .25, z = ME.s - c.s + c.l / 2 + .2; if (!c.braking && base < .2) continue; for (const k of [-1, 1]) glow(c.x + k * dx, y, z, c.braking ? 1.9 : 1.1 + n * .4, '#ff2412', c.braking ? .55 + n * .4 : base * .7) }
   if (n > .1) { for (const c of onc) for (const k of [-1, 1]) glow(c.x + k * .7, .8, -c.d + c.l / 2 + .2, 2.4, '#fff0cc', n * .9); if (n > .2) for (let z = 20 + 40 * Math.floor((ME.s - 20) / 40); z < ME.s + 400; z += 40) for (const k of [-1, 1]) glow(-8.6 + k * 2.8, 10.1, ME.s - z + .3, 4.5, '#ffc978', n * .8) }
   beacons.forEach(([b, p], i) => { if (p.material.opacity > 0) glow(ME.x + (i ? .33 : -.33), 1.62, .55, 2.6, '#3f86ff', .7) });
+  drawGun();
   glows.count = gi; glows.instanceMatrix.needsUpdate = true; glows.instanceColor.needsUpdate = true;
 }
 
@@ -370,8 +373,51 @@ function drawJunk() { for (const j of junk) if (j.on) j.m.position.set(j.x, j.y,
 /* ręka wygrażająca z okna uciekiniera */
 const arm = new T.Mesh(merge([box(.5, .12, .12, -.22, 0, 0, '#2f4a66'), box(.12, .42, .12, -.44, .2, 0, '#2f4a66'), sph(.11, -.44, .48, 0, '#e2ab86')]), M.paint); arm.frustumCulled = false; arm.visible = false; F.tilt.add(arm);
 
-/* ---------- Teksty uciekiniera: [tekst, początek, koniec, 1 = drugie nagranie] ---------- */
+/* ---------- Broń: skrzynka na poboczu, strzał w oponę ---------- */
+const crate = new T.Group(), cratePole = new T.Mesh(new T.CylinderGeometry(.7, .9, 9, 12, 6, true).translate(0, 4.5, 0), warp(new T.MeshBasicMaterial({ color: '#4aa3ff', transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })));
+const crateBox = new T.Mesh(merge([box(1.2, .8, .8, 0, 0, 0, '#0b4da2'), box(1.24, .12, .84, 0, .2, 0, '#ffffff'), box(1.24, .1, .84, 0, -.36, 0, '#c9d2d6'), box(.16, .84, .86, -.4, 0, 0, '#c9d2d6'), box(.16, .84, .86, .4, 0, 0, '#c9d2d6'), box(.26, .22, .9, 0, .08, 0, '#e2231a')]), M.paint);
+crate.add(cratePole, crateBox); for (const m of crate.children) m.frustumCulled = false; crateBox.castShadow = true; crate.visible = false; scene.add(crate);
+const cop = new T.Mesh(merge([box(.5, .13, .13, -.2, 0, 0, '#16305c'), box(.13, .13, .5, -.42, 0, -.2, '#16305c'), sph(.1, -.42, 0, -.5, '#e2ab86'), box(.06, .1, .34, -.42, .09, -.66, '#15181b'), box(.06, .16, .08, -.42, -.01, -.54, '#15181b')]), M.paint); cop.frustumCulled = false; cop.visible = false; cop.position.set(-.86, 1.1, -.3); ME.tilt.add(cop);
+const tracer = new T.Mesh(new T.BoxGeometry(.05, .05, 1, 1, 1, 12).translate(0, 0, -.5), warp(new T.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: .9, fog: false }))); tracer.frustumCulled = false; tracer.visible = false; scene.add(tracer);
+const W = { ammo: 0, cd: 0, flash: 0, box: null, next: 0, t: 0, late: 0, blocked: null };
+function resetGun() { Object.assign(W, { ammo: 0, cd: 0, flash: 0, box: null, next: ME.s + GUN.first, t: 0, late: 0 }); crate.visible = false }
+function arm_(n, txt) { W.ammo = Math.min(GUN.max, W.ammo + n); pop(txt); beep([392, 523, 659], .16) }
+/* pierwszy cywil na linii strzału */
+function inLine() { let hit = null; const L = F.s - ME.s; for (const c of cars) { const d = c.s - ME.s; if (d < 3 || d > L - 2 || c.wreck) continue; if (Math.abs(ME.x - .9 + (F.x - ME.x + .9) * d / L - c.x) < c.w / 2 + .1 && (!hit || c.s < hit.s)) hit = c } return hit }
+function shoot() {
+  const gap = F.s - ME.s; if (G.state !== 'run' || W.ammo < 1 || W.cd > 0 || F.down) return; if (gap < 2 || gap > GUN.range) { pop('Za daleko!', 1); W.cd = .4; return }
+  W.ammo--; W.cd = .65; W.flash = .09; W.aim = .7; noise(1, 5200, .16, 'highpass'); noise(.9, 420, .22); shake(.18);
+  const c = inLine(), p = c ? 1 : clamp(.82 - gap / 260 - Math.abs(ME.vx) * .02, .25, .8), hit = Math.random() < p; let tx = F.x, ts = F.s - F.l / 2, ty = .4;
+  if (c) { tx = c.x; ts = c.s - c.l / 2; civil(c, PTS.crash); if (!c.heavy) shove(c, c.x > 1 ? 1 : -1, -2); burst(c.x, .5, ts, 10, c.v) }
+  else if (hit && F.flat.length < 4) {
+    const left = [0, 1, 2, 3].filter(i => !F.flat.includes(i)), k = pick(left); F.flat.push(k); const sx = k % 2 ? 1 : -1; tx = F.x + sx * F.w * .45; F.vx += sx * 5; F.v -= 5; G.score += PTS.tyre; G.t.tyre++; G.t.tyreP += PTS.tyre;
+    scraps(tx, .4, ts, 12, F.v, ['#1c1e20', '#33383b'], .12); burst(tx, .4, ts, 6, F.v, 1); noise(.8, 500, .35); pop(`Trafiona opona! +${nf(PTS.tyre)}`); sayIn('tyre', .35);
+  } else { tx += pick([-1, 1]) * rnd(1.3, 2.4); ts += rnd(-6, 8); burst(tx, .1, ts, 7, 4); noise(.25, 6000, .12, 'highpass'); pop('Pudło!', 1); sayIn('miss', .4) }
+  W.from = [ME.x - 1.28, 1.2, -1.3]; W.to = [tx, ty, ME.s - ts];
+}
+function stepGun(dt, play) {
+  W.cd -= dt; W.flash -= dt; W.aim = (W.aim || 0) - dt; if (!play) return;
+  W.t += dt; if (W.t > GUN.late && !W.late && !W.ammo) { W.late = 1; arm_(2, 'Masz zgodę na strzał!') }
+  if (!W.box && ME.s > W.next) { W.box = { s: ME.s + 430, told: 0 }; crate.visible = true }
+  const b = W.box; if (b) {
+    const d = b.s - ME.s; for (const c of cars) if (c.stop && Math.abs(c.s - b.s) < 45) place(c, ME.s + 470, ME.s + 540, 1);
+    if (d < 260 && !b.told) { b.told = 1; pop('Broń na poboczu!') }
+    if (Math.abs(d) < 3 && ME.x > 7) { arm_(GUN.box, `Broń! ${GUN.box} naboje`); scraps(9, .8, b.s, 8, ME.v, ['#0b4da2', '#ffffff'], .1); W.box = null } else if (d < -12) W.box = null;
+    if (!W.box) { crate.visible = false; W.next = ME.s + rnd(1900, 3000) }
+  }
+}
+function drawGun() {
+  if (W.box) { crate.position.set(9, 0, ME.s - W.box.s); crateBox.position.y = .95 + (calm ? 0 : Math.sin(time * 4) * .12); crateBox.rotation.y = calm ? .4 : time * 1.6; cratePole.material.opacity = .22 + (calm ? 0 : .1 * Math.sin(time * 6)) }
+  cop.visible = W.aim > 0; tracer.visible = W.flash > 0;
+  if (tracer.visible) { W.from[0] = ME.x - 1.28; const [a, b] = [new T.Vector3(...W.from), new T.Vector3(...W.to)]; tracer.position.copy(a); tracer.scale.set(1, 1, a.distanceTo(b)); tracer.rotation.set(0, 0, 0); tracer.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), b.sub(a).normalize()); glow(W.from[0], W.from[1], W.from[2] + .3, 2.6, '#ffd27a', 1) }
+  const g = $('gun'), on = W.ammo > 0 && G.state === 'run'; if (g.hidden === on) g.hidden = !on;
+  if (on) { const far = F.s - ME.s > GUN.range || F.s - ME.s < 2, bad = !far && inLine(); g.className = far ? 'far' : bad ? 'bad' : ''; const t = far ? 'za daleko' : bad ? 'cywil!' : 'strzel'; if ($('gunT').textContent !== t) $('gunT').textContent = t; if ($('ammo').childElementCount !== W.ammo) $('ammo').innerHTML = '<i></i>'.repeat(W.ammo) }
+}
+
+/* ---------- Teksty uciekiniera: [tekst, początek, koniec, numer nagrania] ---------- */
 const SAY = {
+  miss: [['Pudło! Idź do okulisty!', .1, 2.12, 2], ['Ha! Nawet nie blisko!', 2.9, 4.86, 2], ['W wesołym miasteczku też nic nie wygrywasz?!', 5.95, 8.46, 2]],
+  tyre: [['Moja opona! Była prawie nowa!', 9.62, 12.06, 2], ['Ej! Kto mi teraz koło zmieni?!', 13.06, 15.2, 2], ['Świetnie, teraz jadę na feldze!', 16.27, 18.54, 2], ['A wulkanizacja dzisiaj zamknięta!', 19.38, 21.6, 2]],
   start: [['Nie dogonisz mnie!', .13, 1.42], ['O nie, policja! Gaz do dechy!', 2.5, 5.05], ['Ja tylko po bułki jechałem!', 6.02, 7.92], 
     ['Mówiłem, że oddam w poniedziałek!', 0.00, 2.11, 1], ['To nie ja, to nawigacja!', 3.09, 5.28, 1], ['Panie władzo, ja się spieszę na rosół!', 6.21, 8.76, 1], ['Nie mam prawka, ale mam talent!', 9.69, 11.88, 1]],
   ram: [['Ej! Nie wal tutaj!', 8.9, 10.76], ['Ała! Mój zderzak!', 11.46, 13.36], ['Człowieku, to auto teściowej!', 14.16, 16.2], ['Zwariowałeś?! To nowy lakier!', 17.14, 19.42], ['Kto za to zapłaci?!', 20.36, 21.76], 
@@ -398,8 +444,8 @@ function hush() { talk = 0; queued = null; if (src) { try { src.stop() } catch {
 function say(k, force) {
   if (G.state === 'menu' || !force && (talk > 0 || talkGap > 0)) return; 
   const L = SAY[k]; if (!bag[k]?.length) { const last = bag[k + '_']; bag[k] = L.map((_, i) => i).sort(() => Math.random() - .5); if (bag[k].at(-1) === last) bag[k].reverse() } const i = bag[k + '_'] = bag[k].pop();   // każda kwestia raz, zanim się powtórzy
-  hush(); const [txt, a, b, two] = L[i], rate = [1, .9, 1.1, .95, 1.06][G.level % 5]; talk = Math.max(1.5, (b - a) / rate + .35); talkGap = talk + 2.2; $('say').firstChild.textContent = txt; F.wave = Math.max(F.wave || 0, talk);
-  if (A && A.voice[two ? 1 : 0] && !mute) { const s = src = A.c.createBufferSource(), g = A.c.createGain(); s.buffer = A.voice[two ? 1 : 0]; s.playbackRate.value = rate; g.gain.value = 1.5 * clamp(1.25 - (F.s - ME.s) / 260, .4, 1); s.connect(g).connect(A.out); s.start(0, a, b - a) }
+  hush(); const [txt, a, b, rec = 0] = L[i], rate = [1, .9, 1.1, .95, 1.06][G.level % 5]; talk = Math.max(1.5, (b - a) / rate + .35); talkGap = talk + 2.2; $('say').firstChild.textContent = txt; F.wave = Math.max(F.wave || 0, talk);
+  if (A && A.voice[rec] && !mute) { const s = src = A.c.createBufferSource(), g = A.c.createGain(); s.buffer = A.voice[rec]; s.playbackRate.value = rate; g.gain.value = 1.5 * clamp(1.25 - (F.s - ME.s) / 260, .4, 1); s.connect(g).connect(A.out); s.start(0, a, b - a) }
 }
 
 /* ---------- Dźwięk ---------- */
@@ -428,7 +474,7 @@ const inp = { gas: 0, brake: 0 }, keys = {}, ptr = new Map();
 const pad = $('game'), STEER = .062;   // metrów na piksel ruchu palca
 function pedalAt(e) { const r = $('pedals').getBoundingClientRect(); return e.clientY < r.top + r.height * .555 ? 'gas' : 'brake' }
 pad.addEventListener('pointerdown', e => {
-  if (G.state !== 'run' && G.state !== 'bust' || e.target.closest('button')) return; e.preventDefault(); const r = $('pedals').getBoundingClientRect();
+  if (G.state !== 'run' && G.state !== 'bust' || e.target.closest('button')) return; e.preventDefault(); if (e.target.closest('#gun')) shoot(); const r = $('pedals').getBoundingClientRect();
   if (e.clientX < r.right + 22 && e.clientY > r.top - 40) ptr.set(e.pointerId, { p: pedalAt(e) }); else ptr.set(e.pointerId, { x: e.clientX });
   try { pad.setPointerCapture(e.pointerId) } catch {}
 });
@@ -437,7 +483,7 @@ for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEve
 for (const n of ['contextmenu', 'selectstart', 'dblclick']) pad.addEventListener(n, e => e.preventDefault());
 pad.addEventListener('touchmove', e => { if (G.state === 'run') e.preventDefault() }, { passive: false });
 const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-addEventListener('keydown', e => { if (e.code === 'KeyP' || e.code === 'Escape') return G.state === 'pause' ? resume() : pause(); if (KEY[e.code] && G.state !== 'menu' && G.state !== 'over' && G.state !== 'pause') { keys[KEY[e.code]] = 1; e.preventDefault() } });
+addEventListener('keydown', e => { if (e.code === 'KeyP' || e.code === 'Escape') return G.state === 'pause' ? resume() : pause(); if ((e.code === 'KeyF' || e.code === 'Enter') && !e.repeat && G.state === 'run') { shoot(); return e.preventDefault() } if (KEY[e.code] && G.state !== 'menu' && G.state !== 'over' && G.state !== 'pause') { keys[KEY[e.code]] = 1; e.preventDefault() } });
 addEventListener('keyup', e => { if (KEY[e.code]) { if ('lr'.includes(KEY[e.code])) ME.tx = clamp(ME.x + ME.vx * .12, XMIN, XMAX); keys[KEY[e.code]] = 0 } });
 function release() { ptr.clear(); for (const k in keys) keys[k] = 0 }
 addEventListener('blur', release);
@@ -446,7 +492,7 @@ $('keys').hidden = !matchMedia('(any-pointer:fine)').matches;
 
 /* ---------- Rozgrywka ---------- */
 const G = { state: 'menu', level: 0, score: 0, arm: 100, combo: 0, comboT: 0, best: +store.get('poscig-best2') || 0, busts: 0, slow: 0, shake: 0, tEnd: 0, t: tally() };
-function tally() { return { m: 0, hits: 0, hitP: 0, bustP: 0, civ: 0, civP: 0, lvCiv: 0 } }
+function tally() { return { m: 0, hits: 0, hitP: 0, tyre: 0, tyreP: 0, bustP: 0, civ: 0, civP: 0, lvCiv: 0 } }
 let time = 0, turbo = 0, pan = 0;
 function pop(t, bad) { const p = $('pop'); p.textContent = t; p.className = bad ? 'bad' : ''; void p.offsetWidth; p.classList.add('go') }
 function free(me, lx) {   // odległość do najbliższego auta na torze lx
@@ -469,12 +515,12 @@ function steer(o, dt, lim, grip = 16) { const vx = clamp((o.tx - o.x) * 8, -lim,
 function suspect() {
   const S = SUSPECTS[G.level % SUSPECTS.length]; dress(F, S.type, S.col); F.max = F.hp = Math.min(7, 3 + G.level); F.s = ME.s + 95; F.v = ME.v + 6; F.x = F.tx = LANES[1]; F.down = 0; F.safe = 0; F.yaw = 0; F.top = 49 + Math.min(8, G.level * 1.4); F.vx = 0;
   for (const c of cars) if (Math.abs(c.s - F.s) < 24 && Math.abs(c.x - F.x) < 3) place(c, ME.s + 300, ME.s + 500, 1);
-  $('pips').innerHTML = '<i class="on"></i>'.repeat(F.max); pop(`Ścigany: ${S.txt}`); clearJunk(); hush(); sayIn('start', 1.5);
+  $('pips').innerHTML = '<i class="on"></i>'.repeat(F.max); pop(`Ścigany: ${S.txt}`); clearJunk(); hush(); F.flat = []; W.t = 0; W.late = 0; sayIn('start', 1.5);
   arm.position.set(-F.w / 2, F.type === 'van' ? 1.55 : F.type === 'suv' ? 1.25 : 1, -.35);
 }
 function start(lv = 0, sc = 0, t) {
-  audio(); release(); Object.assign(G, { state: 'run', level: lv, score: sc, arm: 100, combo: 0, busts: lv, slow: 0, shake: 0, t: t || tally(), flashT: 0 }); G.t.lvCiv = 0; turbo = 0; ME.v = 36; ME.x = ME.tx = LANES[2]; ME.vx = 0; ME.s = 0;
-  setTheme(THEMES[lv % 4]); traffic(count()); suspect(); $('menu').hidden = true; $('hud').hidden = false; $('go').blur();
+  audio(); release(); Object.assign(G, { state: 'run', level: lv, score: sc, arm: 100, combo: 0, busts: lv, slow: 0, shake: 0, t: { ...tally(), ...t } }); G.t.lvCiv = 0; turbo = 0; ME.v = 36; ME.x = ME.tx = LANES[2]; ME.vx = 0; ME.s = 0;
+  setTheme(THEMES[lv % 4]); resetGun(); traffic(count()); suspect(); $('menu').hidden = true; $('hud').hidden = false; $('go').blur();
 }
 const count = () => Math.min(48, 32 + G.level * 3);
 function card(t, m, b, stats) { release(); $('ttl').textContent = t; $('msg').textContent = m; $('go').textContent = b; $('how').hidden = !!stats; $('res').hidden = !stats; if (stats) $('res').innerHTML = stats.map(([k, v]) => `<div${v < 0 ? ' class="neg"' : ''}><span>${k}</span><b>${v > 0 ? '+' : ''}${nf(v)}</b></div>`).join(''); $('menu').hidden = false; $('hud').hidden = true }
@@ -482,7 +528,7 @@ const nf = n => Math.round(n).toLocaleString('pl-PL', { useGrouping: 'always' })
 function over(why) {
   G.state = 'over'; hush(); if (why === 'lost') sayIn('bye', .2); const rec = G.score > G.best; if (rec) { G.best = Math.round(G.score); store.set('poscig-best2', G.best) }
   setTimeout(() => card(why === 'lost' ? 'Uciekł ci' : 'Radiowóz rozbity', why === 'lost' ? 'Zniknął w korku. Przejazdy o włos dają turbo, żeby go dogonić.' : 'Za dużo zderzeń. Każdy cywil to też punkty na minusie.', 'Jeszcze raz', [
-    [`Trasa: ${(G.t.m / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`, G.t.m * PTS.m], [`Uderzenia: ${G.t.hits}`, G.t.hitP], [`Zatrzymani: ${G.busts}`, G.t.bustP], [`Trafieni cywile: ${G.t.civ}`, G.t.civP], [rec ? 'Razem, nowy rekord!' : `Razem (rekord ${nf(G.best)})`, G.score]]), 1100); pop(why === 'lost' ? 'Uciekł!' : 'Koniec jazdy!', 1); beep([392, 311, 233]);
+    [`Trasa: ${(G.t.m / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`, G.t.m * PTS.m], [`Uderzenia: ${G.t.hits}`, G.t.hitP], ...(G.t.tyre ? [[`Przebite opony: ${G.t.tyre}`, G.t.tyreP]] : []), [`Zatrzymani: ${G.busts}`, G.t.bustP], [`Trafieni cywile: ${G.t.civ}`, G.t.civP], [rec ? 'Razem, nowy rekord!' : `Razem (rekord ${nf(G.best)})`, G.score]]), 1100); pop(why === 'lost' ? 'Uciekł!' : 'Koniec jazdy!', 1); beep([392, 311, 233]);
 }
 function pause() { if (G.state !== 'run' && G.state !== 'bust') return; if (src) hush(); G.was = G.state; G.state = 'pause'; card('Pauza', 'Uciekinier też czeka.', 'Jedź dalej') }
 function resume() { G.state = G.was; audio(); $('menu').hidden = true; $('hud').hidden = false; $('go').blur() }
@@ -539,7 +585,9 @@ function step(dt) {
   if (!demo) {
     const gap = F.s - ME.s;
     if (F.down) { F.v = Math.max(0, F.v - 17 * dt); F.x = clamp(F.x + F.vx * dt, XMIN, XMAX); F.vx *= 1 - dt; F.yaw += F.spin * dt; F.spin *= 1 - 1.3 * dt; if (Math.random() < .4) burst(F.x, .5, F.s, 1, F.v, 1) }
-    else { pilot(F, F.top * (gap > (G.level ? 230 : 170) ? (G.level ? .86 : .74) : gap < 22 ? 1.07 : 1), dt); steer(F, dt, 9);
+    else { pilot(F, F.top * [1, .9, .82, .75, .7][F.flat.length] * (gap > (G.level ? 230 : 170) ? (G.level ? .86 : .74) : gap < 22 ? 1.07 : 1), dt); steer(F, dt, 9);
+      for (const k of F.flat) if (Math.random() < 14 * dt) burst(F.x + (k % 2 ? 1 : -1) * F.w * .45, .12, F.s + (k < 2 ? 1 : -1) * 1.35, 2, F.v * .8);
+      if (F.flat.length) F.x = clamp(F.x + Math.sin(time * 11) * .5 * dt * F.flat.length, XMIN, XMAX);
       for (const c of cars) if (!c.wreck && Math.abs(c.x - F.x) < (c.w + F.w) / 2 - .1 && Math.abs(c.s - F.s) < (c.l + F.l) / 2) { if (c.heavy) { F.v = Math.min(F.v, c.v - 2); F.s = Math.min(F.s, c.s - (c.l + F.l) / 2) } else { shove(c, Math.sign(c.x - F.x) || 1, 6); F.v *= .86; burst(F.x, .7, F.s + 2, 12, F.v) } } }
     F.s += F.v * dt; if (play || G.state === 'bust') ram(); if (play && gap > LOST) over('lost');
   }
@@ -549,7 +597,7 @@ function step(dt) {
     if ((F.toss -= dt) < 0) { if (gap > 26 && gap < 170) { toss(); F.toss = Math.max(2.2, rnd(4, 7) - G.level * .5) } else F.toss = .4 }
   }
   talk -= dt; talkGap -= dt; F.wave = (F.wave || 0) - dt; if (queued && (queued.t -= dt) < 0) { const k = queued.k; queued = null; say(k, 1) }
-  stepJunk(dt, play);
+  stepJunk(dt, play); stepGun(dt, play);
   /* ruch */
   for (const c of cars) {
     c.hit -= dt;
@@ -577,19 +625,19 @@ function step(dt) {
 }
 
 /* ---------- Rysowanie ---------- */
-const v3 = new T.Vector3(); let camX = 1.8, fov = 60, roll = 0;
+const v3 = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0); let camX = 1.8, fov = 60, roll = 0;
 function pose(o, dt) {
   o.g.position.set(o.x, 0, ME.s - o.s); const y = o.yaw || 0; o.g.rotation.y = y - (o.wreck || o.down ? 0 : Math.atan2(o.vx, Math.max(12, o.v)) * .9);
   o.tilt.rotation.z = clamp(o.vx * .008, -.09, .09) * (o.heavy ? .4 : 1); o.pit = (o.pit || 0) + ((o.braking ? -.022 : 0) - (o.pit || 0)) * Math.min(1, dt * 8); o.tilt.rotation.x = o.pit; o.q.brake.visible = !!o.braking;
 }
 function draw(dt) {
-  ME.braking = !!inp.brake; pose(ME, dt); pose(F, dt); if (!inp.brake && inp.gas) ME.tilt.rotation.x = .012;
+  ME.braking = !!inp.brake; pose(ME, dt); pose(F, dt); if (F.flat) { let a = 0, b = 0; for (const k of F.flat) { a += k % 2 ? -.03 : .03; b += k < 2 ? -.014 : .014 } F.tilt.rotation.z += a + (F.flat.length && !calm ? Math.sin(time * 31) * .008 : 0); F.tilt.rotation.x += b } if (!inp.brake && inp.gas) ME.tilt.rotation.x = .012;
   const bl = time % .7 < .35;
   for (const c of cars) { pose(c, dt); const hz = c.wreck || c.stop; c.q.L.visible = bl && (hz || c.to < c.lane); c.q.R.visible = bl && (hz || c.to > c.lane) }
   for (const c of onc) { c.d -= (ME.v + 31) * dt; if (c.d < -30) c.d += 560; c.g.position.set(c.x, 0, -c.d) }
   const k0 = Math.floor((ME.s - 60) / CH); chunks.forEach((c, i) => { let k = k0 + ((i - k0) % 4 + 4) % 4; c.grp.position.z = ME.s - k * CH; for (const r of c.rot) r.rotation.z += dt * .9 });
   const fl = calm ? .5 : time * 2.4 % 1; beacons.forEach(([b, p], i) => { const on = calm ? 1 : (i ? fl > .5 : fl < .5) && fl * 8 % 1.4 < .9; b.material.color.set(on ? '#6fb0ff' : '#0b2f80'); p.material.opacity = on ? .12 + theme.night * .5 : 0 });
-  for (let i = 0; i < PN; i++) { const p = bits[i], r = p.t > 0 ? p.r * (p.smoke ? 1 + (1 - p.t) * 3 : p.chunk ? 1 : p.t) * (p.smoke ? Math.min(1, p.t * 3) : 1) : 0; mtx.makeScale(r, r, p.smoke || p.chunk ? r : r * 4); mtx.setPosition(p.x || 0, p.y || 0, ME.s - (p.s || 0)); pts.setMatrixAt(i, mtx) } pts.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < PN; i++) { const p = bits[i], r = p.t > 0 ? p.r * (p.smoke ? 1 + (1 - p.t) * 3 : p.chunk ? 1 : p.t) * (p.smoke ? Math.min(1, p.t * 3) : 1) : 0; mtx.makeScale(r, r, p.smoke || p.chunk ? r : r * 4); mtx.setPosition(p.x || 0, p.y || 0, ME.s - (p.s || 0)); (p.smoke ? smk : pts).setMatrixAt(i, mtx); (p.smoke ? pts : smk).setMatrixAt(i, zero) } pts.instanceMatrix.needsUpdate = smk.instanceMatrix.needsUpdate = true;
   drawJunk(); arm.visible = F.wave > 0 && !F.down; arm.rotation.z = Math.sin(time * 15) * .28;
   for (const c of [ME, F, ...cars]) { const z = c.s - ME.s; c.q.body.castShadow = z > -16 && z < 48 }
   sun.position.set(ME.x - 26, 40, 8); sun.target.position.set(ME.x, 0, -16); drawGlows();
@@ -625,7 +673,7 @@ function boot(data) {
   if (data && data.level > 0) { G.saved = data; $('go').textContent = `Wróć do pościgu ${data.level + 1}` }
   size(); for (let i = 0; i < 4; i++) buildChunk(i); setTheme(THEMES[0]); ME.v = 30; traffic(26); requestAnimationFrame(frame);
 }
-self.poscig = { G, ME, F, cars, step, pilot, inp, keys, start, setTheme, THEMES, junk, spills, toss, say, SAY };
+self.poscig = { G, ME, F, cars, step, pilot, inp, keys, start, setTheme, THEMES, junk, spills, toss, say, SAY, W, shoot, resetGun };
 const hot = self.claude?.hot; hot?.snapshot?.(() => /run|bust|pause|swap/.test(G.state) ? { level: G.level, score: G.score, t: G.t } : {});
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
