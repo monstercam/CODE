@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trzydniowy swell</title>
-<meta name="claude:search" content="Zręcznościowa gra o surfingu na wielkiej fali w 3D, sterowana jednym palcem lub spacją. Gracz wiosłuje, wstaje na desce we właściwym momencie, robi salta, zwroty i tuby, a pięciu sędziów ocenia każdą falę od 0 do 10. Trzy dni, coraz większe fale, misje i deski do odblokowania. Surfing contest game, one-button arcade.">
+<meta name="claude:search" content="Zręcznościowa gra o surfingu na wielkiej fali w 3D, sterowana jednym palcem lub spacją. Gracz wiosłuje, wstaje na desce we właściwym momencie, robi salta, zwroty i tuby, a pięciu sędziów ocenia każdą falę od 0 do 10. Drugi tryb, wielka fala: trzeba utrzymać równowagę, a co poziom fala rośnie. Misje i deski do odblokowania. Surfing contest game, one-button arcade.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rammetto+One&family=Rubik:wght@500;700;900&display=swap">
 <style>
@@ -48,6 +48,10 @@ h1 span+span{background:var(--foam)}
 .in{max-width:820px;margin:auto;display:grid;gap:14px}
 .go{background:var(--coral);color:#fff;font:400 clamp(19px,5.6vw,26px)/1 var(--head);white-space:nowrap;padding:19px 12px 14px;border-radius:14px;box-shadow:0 5px 0 #a42818;width:100%}
 .go:active{transform:translateY(4px);box-shadow:0 1px 0 #a42818}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modes .go{white-space:normal;padding:16px 10px 11px;font-size:clamp(17px,4.9vw,26px);display:grid;gap:5px;align-content:start}
+.modes small{font:500 14px/1.25 Rubik,sans-serif}.modes em{font:700 14px/1.2 Rubik,sans-serif;color:#ffe08a}.modes em:empty{display:none}
+.sea{background:#0b5f80;box-shadow:0 5px 0 #073c52}.sea:active{box-shadow:0 1px 0 #073c52}
 .cols{display:grid;gap:14px}
 @media(min-width:640px){.cols{grid-template-columns:1fr 1fr;gap:28px}}
 h2{font:700 16px/1.2 Rubik,sans-serif;margin:0 0 8px;display:flex;justify-content:space-between}
@@ -71,7 +75,8 @@ li b{white-space:nowrap}li.ok{text-decoration:line-through;opacity:.6}
 #pause{background:#0b2c3daa;justify-content:center;padding:24px}
 #pause .in{width:min(340px,100%);margin:0 auto}
 #pause p{color:#fff;font:400 34px/1 var(--head);text-align:center;margin:0}
-@media(max-height:560px){#msg:not(.low){top:calc(12px + var(--t))}#msg span{font-size:20px}.sheet{padding-top:10px;max-height:62%}h1{font-size:30px}#final{font-size:44px;margin-top:6px}.go{padding:13px 20px 9px}}
+@media(max-height:479px){.big #day{display:none}}
+@media(max-height:560px){#msg:not(.low){top:calc(12px + var(--t))}#msg span{font-size:20px}.sheet{padding-top:10px;max-height:70%}h1{font-size:30px}#final{font-size:44px;margin-top:6px}.go{padding:13px 20px 9px}}
 @media(prefers-reduced-motion:reduce){#msg span{animation:none}}
 </style>
 </head>
@@ -94,7 +99,7 @@ li b{white-space:nowrap}li.ok{text-decoration:line-through;opacity:.6}
   <header><h1><span>Trzydniowy</span><span>swell</span></h1>
   <button id="mute2" aria-label="Dźwięk"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button></header>
   <div class="sheet"><div class="in">
-    <button id="play" class="go">Na wodę!</button>
+    <div class="modes"><button id="play" class="go">Zawody<small>Triki, tuby i noty sędziów</small><em id="r1"></em></button><button id="play2" class="go sea">Wielka fala<small>Ustój. Co poziom fala rośnie</small><em id="r2"></em></button></div>
     <div class="cols">
       <section><h2><span>Deska</span><span id="purse"></span></h2><div id="boards"></div><p id="perk"></p></section>
       <section><h2><span>Misje</span><span id="best"></span></h2><ul id="mis1"></ul></section>
@@ -105,7 +110,7 @@ li b{white-space:nowrap}li.ok{text-decoration:line-through;opacity:.6}
 <div id="over" class="screen" hidden>
   <div><div id="why"></div><div id="judges"></div><div id="final"></div><div id="rec"></div></div>
   <div class="sheet"><div class="in">
-    <div class="cols"><section><h2><span>Najlepsze triki</span></h2><ul id="tricks"></ul></section><section><h2><span id="sumh"></span><span id="sumv"></span></h2><ul id="mis2"></ul></section></div>
+    <div class="cols"><section><h2><span id="trh">Najlepsze triki</span></h2><ul id="tricks"></ul></section><section><h2><span id="sumh"></span><span id="sumv"></span></h2><ul id="mis2"></ul></section></div>
     <div class="two"><button id="again" class="go">Jeszcze raz</button><button id="home" class="alt">Deski</button></div>
   </div></div>
 </div>
